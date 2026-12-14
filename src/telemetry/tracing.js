@@ -154,6 +154,33 @@ export function recordDeath(agent, message, position, dimension) {
     span.end();
 }
 
+let lastModelError = null;
+
+/**
+ * Records that the bot gave up its self-prompted goal, as an error trace of its own: the bot stays idle
+ * after it, so nothing else would show it. Carries the last model error of the minute before, if any.
+ */
+export function recordGoalStopped(agent, goal, reason) {
+    const recentError = lastModelError && Date.now() - lastModelError.at < 60_000 ? lastModelError.message : null;
+    const span = tracer.startSpan(`invoke_agent ${agent.name}`, {
+        root: true,
+        attributes: {
+            ...baseAttributes(),
+            'gen_ai.operation.name': 'invoke_agent',
+            'gen_ai.agent.name': agent.name,
+            'langfuse.trace.name': `${agent.name} goal stopped`,
+            'minecraft.turn.source': 'self_prompter',
+            'minecraft.goal.stopped_reason': String(reason),
+            ...(recentError ? { 'minecraft.last_model_error': clip(recentError, 500) } : {}),
+            ...botState(agent),
+        },
+    });
+    setContent(span, 'input.value', `goal: ${goal}`);
+    setContent(span, 'output.value', recentError ? `${reason} Last model error: ${recentError}` : reason);
+    span.setStatus({ code: SpanStatusCode.ERROR, message: clip(`Goal stopped: ${reason}`, 500) });
+    span.end();
+}
+
 // ---- Tools -----------------------------------------------------------------------------------------
 
 /** Starts an execute_tool span for one tool call. End it with endToolSpan. */
@@ -291,6 +318,7 @@ export function instrumentAnthropic(client) {
             setContent(span, 'gen_ai.output.messages', [{ role: 'assistant', parts: toParts(resp?.content), finish_reason: resp?.stop_reason }]);
             span.end();
         }, (error) => {
+            lastModelError = { message: String(error?.message ?? error), at: Date.now() };
             span.recordException(error);
             span.setStatus({ code: SpanStatusCode.ERROR, message: error?.message });
             span.end();

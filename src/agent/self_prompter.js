@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { recordGoalStopped } from '../telemetry/tracing.js';
 
 const STOPPED = 0;
 const ACTIVE = 1;
@@ -142,6 +143,7 @@ export class SelfPrompter {
                         let out = `Agent did not use command in the last ${MAX_NO_COMMAND} auto-prompts. Stopping auto-prompting.`;
                         this.agent.openChat(out);
                         console.warn(out);
+                        recordGoalStopped(this.agent, this.prompt, out);
                         this.state = STOPPED;
                         break;
                     }
