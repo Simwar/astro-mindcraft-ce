@@ -5,6 +5,7 @@ import { topographyList } from './topography.js';
 import settings from '../settings.js';
 import { terrainUnavailableMessage } from '../topography/service.js';
 import { cameraIsFair } from '../fairplay/vision_rule.js';
+import { traceCommand } from '../../telemetry/tracing.js';
 
 let suppressNoDomainWarning = true;
 
@@ -251,6 +252,10 @@ function numParams(command) {
 }
 
 export async function executeCommand(agent, message) {
+    return traceCommand(containsCommand(message), message, () => executeCommandUntraced(agent, message));
+}
+
+async function executeCommandUntraced(agent, message) {
     let parsed = parseCommandMessage(message);
     if (typeof parsed === 'string')
         return parsed; //The command was incorrectly formatted or an invalid input was given.

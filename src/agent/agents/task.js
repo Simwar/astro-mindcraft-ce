@@ -9,6 +9,7 @@ import { playerNarration, problemMessage } from '../user_messages.js';
 import { readFile } from 'node:fs/promises';
 import { parseBuildingSnapshot, buildingSnapshotSummary } from '../building_inspections.js';
 import { visionSettings } from '../vision/vision_settings.js';
+import { startToolSpan, endToolSpan } from '../../telemetry/tracing.js';
 
 const controls = [
     functionTool('taskDone','Declare the assigned objective complete, with factual evidence.',{summary:{type:'string'}},[]),
@@ -81,6 +82,7 @@ export class TaskAgent {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
                     let result;
+                    const toolSpan=startToolSpan(call.name,call.arguments,call.id);
                     try {
                         if(executed>=callLimit||batchExecuted>=batchLimit) {
                             result=toolResult('blocked','This call was NOT executed because the tool-call budget was reached.','tool_budget');
@@ -110,6 +112,7 @@ export class TaskAgent {
                             result=asToolResult(await executeTool(this.agent,call.name,call.arguments));usedTool=true;
                         }
                     } catch(error) {result=toolResult('failed',error.message,error.code||'error');}
+                    finally {endToolSpan(toolSpan,{status:result?.status??'cancelled',text:result?toolResultText(result):''});}
                     if(this.cancelJob||shouldInterrupt()) break;
                     const currentModel = conversation ? this.agent.prompter.chat_model : (this.model || this.agent.prompter.task_model || this.agent.prompter.chat_model);
                     if (visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length && !supportsToolImages(currentModel)) {

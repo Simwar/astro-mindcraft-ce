@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://astropods.com/schema/package.json
+spec: blueprint/v1
+name: mindcraft-survival
+
+agent:
+  build:
+    context: .
+    dockerfile: astro/Dockerfile
+  inputs:
+    - name: MINECRAFT_HOST
+      datatype: string
+      default: host.docker.internal
+      description: Minecraft server host. host.docker.internal reaches a server running on the machine that runs the agent.
+    - name: MINECRAFT_PORT
+      datatype: string
+      default: "25565"
+      description: Minecraft server port.
+    - name: BOT_NAME
+      datatype: string
+      default: survivor
+      description: The bot's in-game name. Letters, digits and underscores; it must be on the server's whitelist.
+    - name: BOT_MODEL
+      datatype: string
+      default: claude-sonnet-4-6
+      description: Claude model the bot thinks with.
+    - name: FAIR_PLAY
+      datatype: string
+      display-as: select
+      options: [strict, "off"]
+      default: strict
+      description: "strict: the bot only knows what a survival player could see. off: stock Mindcraft, which sees through walls."
+    - name: BOT_GOAL
+      datatype: string
+      display-as: long-text
+      optional: true
+      description: The bot's only instruction at spawn. Empty uses the default survival goal in astro/start.sh.
+    - name: ARENA_CONTROLLER_URL
+      datatype: string
+      optional: true
+      description: "Optional: a survival controller (arena-controller in survival mode). The bot then plays its timed episodes and reports its build with each."
+    - name: ANTHROPIC_API_KEY
+      datatype: string
+      secret: true
+      description: Anthropic API key for the bot's model.
+
+# Sentinel reads the bot's traces on a schedule and reports findings a room can turn into pull requests.
+ingestion:
+  sentinel:
+    companion: true
+    container:
+      image: registry.localhost/simon/sentinel:dev  # the sentinel image built from github.com/Simwar/sentinel
+    inputs:
+      - name: LLM_BASE_URL
+        datatype: string
+        optional: true
+        description: "Optional: an OpenAI-compatible base URL that replaces the AI Gateway."
+      - name: LLM_API_KEY
+        datatype: string
+        secret: true
+        optional: true
+        description: "Key for LLM_BASE_URL."
+      - name: LLM_MODEL
+        datatype: string
+        optional: true
+        description: "Model ID at LLM_BASE_URL."
+      - name: WARDEN_CONFIG
+        datatype: string
+        optional: true
+        description: "Optional JSON for the security check: tool labels, approval tools, step limit."
+    trigger:
+      type: schedule

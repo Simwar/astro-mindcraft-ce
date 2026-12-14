@@ -4,6 +4,7 @@ import { getKey } from '../utils/keys.js';
 import { markTextRequest, asBlocks } from './prompt_cache.js';
 import { isFreshTurn } from './prompt_layout.js';
 import { defaultClaudeMaxTokens } from './claude_limits.js';
+import { instrumentAnthropic } from '../telemetry/tracing.js';
 
 export class Claude {
     static prefix = 'anthropic';
@@ -17,7 +18,7 @@ export class Claude {
         
         config.apiKey = getKey('ANTHROPIC_API_KEY');
 
-        this.anthropic = new Anthropic(config);
+        this.anthropic = instrumentAnthropic(new Anthropic(config));
     }
 
     async sendRequest(turns, systemMessage) {
