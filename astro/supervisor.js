@@ -7,6 +7,7 @@
 //
 // Used by astro/start.sh when ARENA_CONTROLLER_URL is set; otherwise Mindcraft runs on its own.
 import { spawn } from 'node:child_process';
+import { createInterface } from 'node:readline';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -35,12 +36,31 @@ async function call(path, body) {
 
 function startBot(episodeId) {
     log(`episode ${episodeId}: starting ${bot.name} (build ${bot.build})`);
-    // Its own process group, so stopping it also stops the bot process Mindcraft spawns.
-    child = spawn(process.execPath, ['main.js'], { stdio: 'inherit', env: process.env, detached: true });
+    // Its own process group, so stopping it also stops the bot process Mindcraft spawns. The bot process
+    // writes to the same pipes, so its "Stopping auto-prompting" line reaches watchForGiveUp.
+    child = spawn(process.execPath, ['main.js'], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env, detached: true });
+    child.stdout.pipe(process.stdout);
+    child.stderr.pipe(process.stderr);
+    for (const stream of [child.stdout, child.stderr]) {
+        createInterface({ input: stream }).on('line', watchForGiveUp);
+    }
     child.on('exit', (code, signal) => {
         log(`Mindcraft exited (code ${code}, signal ${signal})`);
         child = null;
     });
+}
+
+// Mindcraft's self-prompter gives up its goal after prompts with no tool call (model errors, for one);
+// the bot then acts on reflexes only. The controller records when, with the episode's result.
+function isGiveUp(line) {
+    return /Stopping auto-prompting/.test(line);
+}
+
+function watchForGiveUp(line) {
+    if (!isGiveUp(line)) return;
+    log('the bot\'s AI gave up its goal; reporting it');
+    call('/survival/ai-stopped', { name: bot.name, reason: line.trim() })
+        .catch((e) => log(`could not report the stopped AI: ${e.message}`));
 }
 
 function stopBot(reason) {
