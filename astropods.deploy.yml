@@ -4,6 +4,8 @@ environments:
   main:
     variables:
       BOT_MODEL: claude-sonnet-5-5
+      # The survival timer (arena-controller in survival mode) on the machine that runs the local stack.
+      ARENA_CONTROLLER_URL: http://host.docker.internal:3000
       ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
       # The sentinel's model: Anthropic's OpenAI-compatible endpoint, instead of the AI Gateway.
       LLM_BASE_URL: https://api.anthropic.com/v1
