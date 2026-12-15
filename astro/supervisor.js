@@ -9,6 +9,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import http from 'node:http';
+import { gameFeed } from './game-feed.js';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -18,12 +19,14 @@ const bot = {
 };
 const POLL_MS = 5000;
 // The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
-// is inside the deployment, out of reach of browsers and of the factory.
+// is inside the deployment, out of reach of browsers and of the factory. GET /bot/state on the same port
+// is the bot's live state (astro/game-feed.js).
 const PROXY_PORT = Number(process.env.TIMER_PROXY_PORT || 0);
 const STOP_GRACE_MS = 15000;
 
 let child = null;
 let stopping = false;
+const game = gameFeed(bot.name);
 
 const log = (msg) => console.log(`[supervisor] ${msg}`);
 
@@ -40,13 +43,17 @@ async function call(path, body) {
 
 function startBot(episodeId) {
     log(`episode ${episodeId}: starting ${bot.name} (build ${bot.build})`);
+    game.reset();
     // Its own process group, so stopping it also stops the bot process Mindcraft spawns. The bot process
     // writes to the same pipes, so its "Stopping auto-prompting" line reaches watchForGiveUp.
     child = spawn(process.execPath, ['main.js'], { stdio: ['ignore', 'pipe', 'pipe'], env: process.env, detached: true });
     child.stdout.pipe(process.stdout);
     child.stderr.pipe(process.stderr);
     for (const stream of [child.stdout, child.stderr]) {
-        createInterface({ input: stream }).on('line', watchForGiveUp);
+        createInterface({ input: stream }).on('line', (line) => {
+            watchForGiveUp(line);
+            game.line(line);
+        });
     }
     child.on('exit', (code, signal) => {
         log(`Mindcraft exited (code ${code}, signal ${signal})`);
@@ -115,6 +122,12 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 function startProxy() {
     const target = new URL(controller);
     http.createServer((req, res) => {
+        // The bot's own live state, for the factory. Everything else is the controller's.
+        if (req.method === 'GET' && req.url === '/bot/state') {
+            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+            res.end(JSON.stringify({ bot: bot.name, build: bot.build, playing: !!child, ...game.snapshot() }));
+            return;
+        }
         const upstream = http.request({
             host: target.hostname,
             port: target.port || 80,
