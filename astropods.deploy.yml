@@ -5,8 +5,11 @@ environments:
     # The bot has no chat interface, but a deploy from this file needs one adapter: without it the CLI sends
     # an empty list, which the server refuses.
     interfaces: [web]
-    # The bot's model, through the AI Gateway.
+    # The bot's model. The gateway injects it, but the bot calls Anthropic directly while ANTHROPIC_API_KEY
+    # is set: the account's AI Gateway budget refuses every call (402, budget 0.01 USD).
     models: { default: claude-sonnet-5-5 }
+    variables:
+      ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
     resources:
       # The default 250m CPU starves mineflayer: the bot misses keepalives and the server drops it.
       agent: { sizing: fixed, cpu: "1", memory: 1Gi }

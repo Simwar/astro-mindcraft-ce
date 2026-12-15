@@ -22,6 +22,9 @@ if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -n "${ASTRO_GATEWAY_URL:-}" ]; then
   # The gateway names Claude models "bedrock/<model>".
   case "$BOT_MODEL" in bedrock/*) ;; *) BOT_MODEL="bedrock/$BOT_MODEL" ;; esac
   export ANTHROPIC_API_KEY="${ASTRO_GATEWAY_API_KEY:-}"
+else
+  # Anthropic's own API takes the bare model name.
+  BOT_MODEL="${BOT_MODEL#bedrock/}"
 fi
 MC_HOST="${MINECRAFT_HOST:-host.docker.internal}"
 MC_PORT="${MINECRAFT_PORT:-25565}"
