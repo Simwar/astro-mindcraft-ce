@@ -3,6 +3,16 @@
 # astropods.yml. Works the same under `ast project start` and when deployed.
 set -eu
 
+# The Minecraft server inside this deployment (knowledge container "minecraft"), unless MINECRAFT_HOST names
+# another. Its one port serves the game and the survival controller's API.
+if [ -n "${KNOWLEDGE_MINECRAFT_HOST:-}" ] && [ -z "${MINECRAFT_HOST:-}" ]; then
+  MINECRAFT_HOST="$KNOWLEDGE_MINECRAFT_HOST"
+  MINECRAFT_PORT="${KNOWLEDGE_MINECRAFT_PORT:-25565}"
+  ARENA_CONTROLLER_URL="${ARENA_CONTROLLER_URL:-http://$MINECRAFT_HOST:$MINECRAFT_PORT}"
+  export ARENA_CONTROLLER_URL
+  export TIMER_PROXY_PORT="${TIMER_PROXY_PORT:-8080}"
+fi
+
 BOT_NAME="${BOT_NAME:-survivor}"
 BOT_MODEL="${BOT_MODEL:-claude-sonnet-4-6}"
 MC_HOST="${MINECRAFT_HOST:-host.docker.internal}"
@@ -24,7 +34,7 @@ BOT_NAME="$BOT_NAME" BOT_MODEL="$BOT_MODEL" PROFILE="$PROFILE" node -e '
 
 # MindServer stays on loopback, on a port no platform sidecar uses.
 export MINDSERVER_PORT="${MINDSERVER_PORT:-18080}"
-export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_PLAY" GOAL="$GOAL" PROFILE="$PROFILE" node -e '
+export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_PLAY" GOAL="$GOAL" PROFILE="$PROFILE" BOT_VIEW="${BOT_VIEW:-true}" node -e '
   const e = process.env;
   process.stdout.write(JSON.stringify({
     auto_open_ui: false,
@@ -38,6 +48,8 @@ export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_P
     load_memory: false,
     fair_play: e.FAIR_PLAY,
     chat_ingame: true,
+    // First-person view of the bot in a browser, on port 3000 (rendered by the browser).
+    render_bot_view: e.BOT_VIEW !== "false",
     spawn_timeout: 60,
   }));
 ')"

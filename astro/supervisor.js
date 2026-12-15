@@ -8,6 +8,7 @@
 // Used by astro/start.sh when ARENA_CONTROLLER_URL is set; otherwise Mindcraft runs on its own.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import http from 'node:http';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -16,6 +17,9 @@ const bot = {
     model: process.env.BOT_MODEL || null,
 };
 const POLL_MS = 5000;
+// The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
+// is inside the deployment, out of reach of browsers and of the factory.
+const PROXY_PORT = Number(process.env.TIMER_PROXY_PORT || 0);
 const STOP_GRACE_MS = 15000;
 
 let child = null;
@@ -108,6 +112,29 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
     });
 }
 
+function startProxy() {
+    const target = new URL(controller);
+    http.createServer((req, res) => {
+        const upstream = http.request({
+            host: target.hostname,
+            port: target.port || 80,
+            method: req.method,
+            path: req.url,
+            headers: { ...req.headers, host: target.host },
+        }, (up) => {
+            res.writeHead(up.statusCode || 502, up.headers);
+            up.pipe(res);
+        });
+        upstream.on('error', (e) => {
+            if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' });
+            res.end(`The survival controller is unreachable: ${e.message}`);
+        });
+        res.on('close', () => upstream.destroy()); // client gone: also ends a dashboard's event stream
+        req.pipe(upstream);
+    }).listen(PROXY_PORT, '0.0.0.0', () => log(`serving the controller's dashboard and API on :${PROXY_PORT}`));
+}
+
+if (PROXY_PORT) startProxy();
 log(`following ${controller} as ${bot.name}`);
 await tick();
 setInterval(() => tick().catch((e) => log(`tick failed: ${e.message}`)), POLL_MS);

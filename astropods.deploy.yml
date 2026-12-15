@@ -4,14 +4,10 @@ environments:
   main:
     variables:
       BOT_MODEL: claude-sonnet-5-5
-      # The survival timer (arena-controller in survival mode) on the machine that runs the local stack.
-      ARENA_CONTROLLER_URL: http://host.docker.internal:3000
       ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
-      # The sentinel's model: Anthropic's OpenAI-compatible endpoint, instead of the AI Gateway.
-      LLM_BASE_URL: https://api.anthropic.com/v1
-      LLM_API_KEY: { ref: ANTHROPIC_KEY }
-      LLM_MODEL: claude-sonnet-4-6
-    # The sentinel's hourly schedule is set at first deploy (--schedule); redeploys keep it.
     resources:
       # The default 250m CPU starves mineflayer: the bot misses keepalives and the server drops it.
       agent: { sizing: fixed, cpu: "1", memory: 1Gi }
+      knowledge:
+        # The Minecraft server (2G heap) and the survival controller.
+        minecraft: { sizing: fixed, cpu: "1", memory: 3Gi }
