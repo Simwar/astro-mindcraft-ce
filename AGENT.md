@@ -37,6 +37,7 @@ and is told only to survive for as long as it can. Everything else is stock Mind
 | `BOT_NAME` | `survivor` | The in-game name. Must be on the whitelist |
 | `BOT_MODEL` | `claude-sonnet-4-6` | The Claude model |
 | `FAIR_PLAY` | `strict` | `strict`: knows only what it can see. `off`: stock Mindcraft |
+| `BOT_VIEW_CAMERA` | `third` | The browser view: `third` follows the bot from behind, `first` is through its eyes |
 | `BOT_GOAL` | survive as long as you can | The only instruction the bot gets |
 | `ANTHROPIC_API_KEY` | | Required |
 

@@ -42,7 +42,7 @@ BOT_NAME="$BOT_NAME" BOT_MODEL="$BOT_MODEL" MODEL_URL="$MODEL_URL" PROFILE="$PRO
 
 # MindServer stays on loopback, on a port no platform sidecar uses.
 export MINDSERVER_PORT="${MINDSERVER_PORT:-18080}"
-export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_PLAY" GOAL="$GOAL" PROFILE="$PROFILE" BOT_VIEW="${BOT_VIEW:-true}" node -e '
+export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_PLAY" GOAL="$GOAL" PROFILE="$PROFILE" BOT_VIEW="${BOT_VIEW:-true}" BOT_VIEW_CAMERA="${BOT_VIEW_CAMERA:-third}" node -e '
   const e = process.env;
   process.stdout.write(JSON.stringify({
     auto_open_ui: false,
@@ -56,8 +56,9 @@ export SETTINGS_JSON="$(MC_HOST="$MC_HOST" MC_PORT="$MC_PORT" FAIR_PLAY="$FAIR_P
     load_memory: false,
     fair_play: e.FAIR_PLAY,
     chat_ingame: true,
-    // First-person view of the bot in a browser, on port 3000 (rendered by the browser).
+    // The bot in a browser, on port 3000 (rendered by the browser): followed from behind, or through its eyes.
     render_bot_view: e.BOT_VIEW !== "false",
+    render_bot_view_camera: e.BOT_VIEW_CAMERA === "first" ? "first" : "third",
     spawn_timeout: 60,
   }));
 ')"

@@ -29,7 +29,8 @@ WORKDIR /app
 
 COPY package*.json .
 COPY patches ./patches
-RUN npm ci
+COPY astro/patch-viewer.cjs ./astro/
+RUN npm ci && node astro/patch-viewer.cjs
 
 # The platform runs the container as uid 1000: the app's files and /app itself must be writable by it
 # (Mindcraft writes bots/<name>/ at runtime). node_modules stays root-owned and read-only.

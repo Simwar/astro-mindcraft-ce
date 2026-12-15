@@ -34,6 +34,13 @@ agent:
       options: [strict, "off"]
       default: strict
       description: "strict: the bot only knows what a survival player could see. off: stock Mindcraft, which sees through walls."
+    - name: BOT_VIEW_CAMERA
+      datatype: string
+      display-as: select
+      options: [third, first]
+      default: third
+      optional: true
+      description: "The view on the view port. third: the bot from behind and above, followed as it moves (drag to orbit, scroll to zoom). first: through the bot's eyes."
     - name: BOT_GOAL
       datatype: string
       display-as: long-text

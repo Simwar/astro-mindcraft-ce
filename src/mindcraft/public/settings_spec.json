@@ -225,6 +225,15 @@
         "description": "Whether to render bot view for user observation. Does not give bot vision.",
         "default": false
     },
+    "render_bot_view_camera": {
+        "type": "string",
+        "default": "first",
+        "options": [
+            "first",
+            "third"
+        ],
+        "description": "Camera of the rendered bot view. first = through the bot's eyes; third = the bot seen from behind and above, following it (drag to orbit, scroll to zoom)."
+    },
     "allow_insecure_coding": {
         "type": "boolean",
         "description": "Whether to allow newAction command that let's LLM write/run code on host computer. Despite sandboxxing, it is potentially insecure.",
