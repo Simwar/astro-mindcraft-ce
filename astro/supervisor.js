@@ -26,6 +26,9 @@ const STOP_GRACE_MS = 15000;
 
 let child = null;
 let stopping = false;
+// Set on SIGTERM: a pod being replaced must not start another bot while its old one exits, or two bots
+// with the same name log in at once.
+let shuttingDown = false;
 const game = gameFeed(bot.name);
 
 const log = (msg) => console.log(`[supervisor] ${msg}`);
@@ -99,6 +102,7 @@ async function tick() {
         log(`controller unreachable: ${e.message}`);
         return;
     }
+    if (shuttingDown) return;
     if (state.playing && !child && !stopping) {
         try {
             await call('/survival/register', bot);
@@ -114,6 +118,7 @@ async function tick() {
 
 for (const sig of ['SIGTERM', 'SIGINT']) {
     process.on(sig, () => {
+        shuttingDown = true;
         stopBot(`supervisor got ${sig}`);
         setTimeout(() => process.exit(0), child ? STOP_GRACE_MS + 1000 : 0);
     });
