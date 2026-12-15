@@ -26,8 +26,8 @@ agent:
       description: The bot's in-game name. Letters, digits and underscores; it must be on the server's whitelist.
     - name: BOT_MODEL
       datatype: string
-      default: claude-sonnet-4-6
-      description: Claude model the bot thinks with.
+      optional: true
+      description: "Optional: the Claude model, instead of the one picked for the AI Gateway at deploy time (MODEL_DEFAULT)."
     - name: FAIR_PLAY
       datatype: string
       display-as: select
@@ -46,7 +46,15 @@ agent:
     - name: ANTHROPIC_API_KEY
       datatype: string
       secret: true
-      description: Anthropic API key for the bot's model.
+      optional: true
+      description: "Optional: call Anthropic directly with this key instead of the AI Gateway."
+
+# The Astro AI Gateway: no provider key. Injects ASTRO_GATEWAY_URL, ASTRO_GATEWAY_API_KEY and MODEL_DEFAULT
+# (the model picked at deploy time). The bot calls the gateway's Anthropic-native endpoint (/anthropic).
+models:
+  default:
+    provider: gateway
+    models: [claude-sonnet-5-5, claude-sonnet-5, claude-sonnet-4-6, claude-haiku-4-5, claude-opus-4-8]
 
 # The Minecraft server and the survival controller, in one container (github.com/Simwar/astro-minecraft,
 # arena-controller/Dockerfile.server). Its one port serves the game and the controller's API. Every

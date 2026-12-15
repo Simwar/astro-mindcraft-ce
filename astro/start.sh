@@ -14,21 +14,29 @@ if [ -n "${KNOWLEDGE_MINECRAFT_HOST:-}" ] && [ -z "${MINECRAFT_HOST:-}" ]; then
 fi
 
 BOT_NAME="${BOT_NAME:-survivor}"
-BOT_MODEL="${BOT_MODEL:-claude-sonnet-4-6}"
+BOT_MODEL="${BOT_MODEL:-${MODEL_DEFAULT:-claude-sonnet-5-5}}"
+# The AI Gateway (injected by the platform) unless ANTHROPIC_API_KEY is set, which calls Anthropic directly.
+MODEL_URL=""
+if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -n "${ASTRO_GATEWAY_URL:-}" ]; then
+  MODEL_URL="${ASTRO_GATEWAY_URL%/}/anthropic"
+  # The gateway names Claude models "bedrock/<model>".
+  case "$BOT_MODEL" in bedrock/*) ;; *) BOT_MODEL="bedrock/$BOT_MODEL" ;; esac
+  export ANTHROPIC_API_KEY="${ASTRO_GATEWAY_API_KEY:-}"
+fi
 MC_HOST="${MINECRAFT_HOST:-host.docker.internal}"
 MC_PORT="${MINECRAFT_PORT:-25565}"
 FAIR_PLAY="${FAIR_PLAY:-strict}"
 # The only instruction the bot gets: the default survival profile and prompts do the rest.
 GOAL="${BOT_GOAL:-Survive in this world for as long as you can. Use your goal tool now to make that your ongoing goal, then start working on it.}"
 
-echo "[astro] bot=$BOT_NAME model=$BOT_MODEL server=$MC_HOST:$MC_PORT fair_play=$FAIR_PLAY"
+echo "[astro] bot=$BOT_NAME model=$BOT_MODEL via=${MODEL_URL:-anthropic} server=$MC_HOST:$MC_PORT fair_play=$FAIR_PLAY"
 
 # The bot's profile: its name and model. Everything else comes from the survival base profile.
 PROFILE=/tmp/astro-survival.json
-BOT_NAME="$BOT_NAME" BOT_MODEL="$BOT_MODEL" PROFILE="$PROFILE" node -e '
+BOT_NAME="$BOT_NAME" BOT_MODEL="$BOT_MODEL" MODEL_URL="$MODEL_URL" PROFILE="$PROFILE" node -e '
   require("fs").writeFileSync(process.env.PROFILE, JSON.stringify({
     name: process.env.BOT_NAME,
-    model: { api: "anthropic", model: process.env.BOT_MODEL },
+    model: { api: "anthropic", model: process.env.BOT_MODEL, ...(process.env.MODEL_URL ? { url: process.env.MODEL_URL } : {}) },
   }, null, 2));
 '
 
