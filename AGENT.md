@@ -15,6 +15,7 @@ capabilities:
   - Traces every turn, model call and in-game action with OpenTelemetry
 integrations:
   - anthropic
+repository: github:Simwar/astro-mindcraft-ce
 ---
 
 # Mindcraft Survival
