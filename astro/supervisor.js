@@ -18,6 +18,8 @@ const bot = {
     model: process.env.BOT_MODEL || null,
 };
 const POLL_MS = 5000;
+// The controller's admin password (its default unless the deployment set ADMIN_PASSWORD on it).
+const CONTROLLER_PASSWORD = process.env.CONTROLLER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'astrorules';
 // The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
 // is inside the deployment, out of reach of browsers and of the factory. GET /bot/state on the same port
 // is the bot's live state (astro/game-feed.js).
@@ -153,6 +155,27 @@ function startProxy() {
 }
 
 if (PROXY_PORT) startProxy();
+// A new build, or any restart, must not inherit an episode in progress: the controller credits an episode to
+// the build that started it, and the bot was away while it restarted. So a supervisor that comes up during
+// a running episode asks for a new one. Aborted episodes are left out of the stats.
+async function startClean() {
+    try {
+        const state = await call('/survival/state');
+        if (state.state !== 'running') return;
+        const { token } = await call('/auth/login', { password: CONTROLLER_PASSWORD });
+        const res = await fetch(`${controller}/survival/reset`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+            signal: AbortSignal.timeout(10000),
+        });
+        if (!res.ok) throw new Error(`/survival/reset: HTTP ${res.status}`);
+        log(`episode ${state.episodeId} was running when this supervisor started (build ${bot.build}): asked for a new one`);
+    } catch (e) {
+        log(`could not start a clean episode, joining the running one: ${e.message}`);
+    }
+}
+
 log(`following ${controller} as ${bot.name}`);
+await startClean();
 await tick();
 setInterval(() => tick().catch((e) => log(`tick failed: ${e.message}`)), POLL_MS);

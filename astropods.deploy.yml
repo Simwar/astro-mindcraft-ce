@@ -2,6 +2,9 @@ spec: deploy/v1
 
 environments:
   main:
+    # With the repository connected to the blueprint (Settings > Source), each push to main builds and
+    # deploys here; the new bot starts a fresh episode (astro/supervisor.js).
+    branch: main
     # The bot has no chat interface, but a deploy from this file needs one adapter: without it the CLI sends
     # an empty list, which the server refuses.
     interfaces: [web]
