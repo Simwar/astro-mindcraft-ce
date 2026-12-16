@@ -65,7 +65,9 @@ models:
 
 # The Minecraft server and the survival controller, in one container (github.com/Simwar/astro-minecraft,
 # arena-controller/Dockerfile.server). Its one port serves the game and the controller's API. Every
-# episode starts from seed 31415926 on hard difficulty; the world is made again after each episode.
+# episode starts from the same seed on hard difficulty; the world is made again after each episode.
+# For Christmas the seed is 2405702833391291295: a snowy taiga spawn, with a snowy village about 500
+# blocks away (the image's default, 31415926, is a flower forest). Results are kept per seed.
 knowledge:
   minecraft:
     container:
@@ -73,6 +75,7 @@ knowledge:
       port: 25565
       volume: /data
       environment:
+        SEED: "2405702833391291295"
         WHITELIST: "survivor:offline"
         ENFORCE_WHITELIST: "TRUE"
         EXISTING_WHITELIST_FILE: "SYNCHRONIZE"

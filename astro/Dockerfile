@@ -30,6 +30,7 @@ WORKDIR /app
 COPY package*.json .
 COPY patches ./patches
 COPY astro/patch-viewer.cjs ./astro/
+COPY astro/skins ./astro/skins
 RUN npm ci && node astro/patch-viewer.cjs
 
 # The platform runs the container as uid 1000: the app's files and /app itself must be writable by it
