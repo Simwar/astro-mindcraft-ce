@@ -165,7 +165,9 @@ async function startClean() {
         const { token } = await call('/auth/login', { password: CONTROLLER_PASSWORD });
         const res = await fetch(`${controller}/survival/reset`, {
             method: 'POST',
-            headers: { Authorization: `Bearer ${token}` },
+            headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+            // Recorded with the aborted episode (controllers before this ignore it).
+            body: JSON.stringify({ reason: `new build ${bot.build} deployed` }),
             signal: AbortSignal.timeout(10000),
         });
         if (!res.ok) throw new Error(`/survival/reset: HTTP ${res.status}`);
