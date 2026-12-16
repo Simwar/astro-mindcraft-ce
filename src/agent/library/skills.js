@@ -205,7 +205,7 @@ export async function smeltItem(bot, itemName, num=1) {
             // Without a spot, or with a furnace that didn't go down, there is nothing to smelt in.
             let pos = world.getNearestFreeSpace(bot, 1, furnaceRange);
             if (!pos) {
-                log(bot, `Could not find a free space to place a furnace for ${itemName}.`);
+                log(bot, `Could not find a free space to place a furnace for ${itemName}. Next step: move to open ground with a free adjacent block, then retry once.`);
                 return false;
             }
             if (!await placeBlock(bot, 'furnace', pos.x, pos.y, pos.z)) {
@@ -268,7 +268,7 @@ export async function smeltItem(bot, itemName, num=1) {
         const put_fuel = Math.ceil(num / mc.getFuelSmeltOutput(fuel.name));
 
         if (fuel.count < put_fuel) {
-            log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}.`);
+            log(bot, `You don't have enough ${fuel.name} to smelt ${num} ${itemName}; you need ${put_fuel}. Next step: obtain at least ${put_fuel} ${fuel.name} (craft or collect), then call smeltItem again.`);
             if (placedFurnace)
                 await collectBlock(bot, 'furnace', 1);
             return false;

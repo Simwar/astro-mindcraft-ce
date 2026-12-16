@@ -287,7 +287,7 @@ export const actionsList = [
     },
     {
         name: '!smeltItem',
-        description: 'Smelt the given item the given number of times.',
+        description: "Smelt the given item the given number of times. Before calling, make sure you hold enough fuel for the whole batch (the tool reports the required count). Gather all raw items and fuel for every batch first, then smelt. A furnace needs open, flat ground with a free adjacent block, not a 1-wide shaft or tunnel. If it fails with 'no free space', move to open ground and retry once; do not retry in place.",
         params: {
             'item_name': { type: 'ItemName', description: 'The name of the input item to smelt.' },
             'num': { type: 'int', description: 'The number of times to smelt the item.', domain: [1, Number.MAX_SAFE_INTEGER] }
