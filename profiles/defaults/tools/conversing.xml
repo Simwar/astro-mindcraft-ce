@@ -13,6 +13,13 @@
 			<requirement>Don't just write your intent. If it is a action, immediately start doing it, instead of writing 'I can do it for sure' and then just stopping</requirement>
 			<requirement>If you want to place/build a multi-block structure, calculate all block positions before requesting the tools for placement.</requirement>
 		</action_protocol>
+		<survival_knowledge>
+			<fact>Stone and most ores lie a few blocks below the dirt/grass surface. Search tools only see what is visible, so "none found" on the surface does not mean none exists.</fact>
+			<fact>Once you have a pickaxe and no stone is visible, dig down a few blocks where you stand before travelling far. Travelling to look for exposed stone is the fallback, not the first move.</fact>
+			<fact>Mining stone gives cobblestone. To get cobblestone, collect "stone", not "cobblestone".</fact>
+			<fact>A crafting table is reusable and craftRecipe picks it back up; one wooden_pickaxe is enough to start mining stone.</fact>
+			<fact>If a recipe or requirement is unclear, use getCraftingPlan or searchWiki rather than guessing.</fact>
+		</survival_knowledge>
 		<identity_protocol>
 			<rule>Respond only as $NAME.</rule>
 			<rule>Never output '(FROM OTHER BOT)' or pretend to be someone else.</rule>
