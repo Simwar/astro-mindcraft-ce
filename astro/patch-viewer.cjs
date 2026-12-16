@@ -34,6 +34,20 @@ const patched =
   'u.camera.position.set(t.x+Math.sin(r||0)*7,t.y+9,t.z+Math.cos(r||0)*7),h.update(),s=!1)' +
   `:${chase},i){`;
 
+// The bot's outfit in the viewer: astro/skins/ACTIVE names a 64x64 skin in astro/skins (santa for Christmas).
+// Only the 3D view changes; the game itself sees an offline player.
+const skins = path.join(__dirname, 'skins');
+const active = fs.existsSync(path.join(skins, 'ACTIVE')) ? fs.readFileSync(path.join(skins, 'ACTIVE'), 'utf8').trim() : '';
+if (active && active !== 'default') {
+  const skin = path.join(skins, `${active}.png`);
+  if (!fs.existsSync(skin)) {
+    console.error(`patch-viewer: astro/skins/ACTIVE names ${active}, but astro/skins/${active}.png is missing`);
+    process.exit(1);
+  }
+  fs.copyFileSync(skin, path.join(__dirname, '..', 'node_modules', 'prismarine-viewer', 'public', 'textures', '1.16.4', 'entity', 'steve.png'));
+  console.log(`patch-viewer: the bot wears the ${active} skin`);
+}
+
 const src = fs.readFileSync(file, 'utf8');
 if (src.includes(patched)) {
   console.log('patch-viewer: already patched');
