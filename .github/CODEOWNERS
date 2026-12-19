@@ -1,0 +1,4 @@
+# Every change to main needs a code owner's approval (the branch ruleset requires it). The coding agent's
+# GitHub App is never a code owner, so its token alone can't merge anything. The Survival Factory's
+# release train merges as the owner after a "Ship it" vote.
+* @Simwar
