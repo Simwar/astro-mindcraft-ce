@@ -10,6 +10,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import http from 'node:http';
 import { gameFeed } from './game-feed.js';
+import { forwardPath } from './proxy-rules.js';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -18,11 +19,13 @@ const bot = {
     model: process.env.BOT_MODEL || null,
 };
 const POLL_MS = 5000;
-// The controller's admin password (its default unless the deployment set ADMIN_PASSWORD on it).
+// The controller's admin password: the deployment sets the same secret as the controller's ADMIN_PASSWORD
+// (astropods.deploy.yml). Its default is public, and the controller's sign-in is reachable on the timer port.
 const CONTROLLER_PASSWORD = process.env.CONTROLLER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'astrorules';
 // The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
 // is inside the deployment, out of reach of browsers and of the factory. GET /bot/state on the same port
-// is the bot's live state (astro/game-feed.js).
+// is the bot's live state (astro/game-feed.js). The port forwards only reads and an admin's actions
+// (astro/proxy-rules.js).
 const PROXY_PORT = Number(process.env.TIMER_PROXY_PORT || 0);
 const STOP_GRACE_MS = 15000;
 
@@ -135,11 +138,18 @@ function startProxy() {
             res.end(JSON.stringify({ bot: bot.name, build: bot.build, playing: !!child, ...game.snapshot() }));
             return;
         }
+        const path = forwardPath(req.method, req.url);
+        if (path === null) {
+            res.writeHead(403, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: "Only reads and an admin's actions are open from outside the deployment." }));
+            req.resume();
+            return;
+        }
         const upstream = http.request({
             host: target.hostname,
             port: target.port || 80,
             method: req.method,
-            path: req.url,
+            path,
             headers: { ...req.headers, host: target.host },
         }, (up) => {
             res.writeHead(up.statusCode || 502, up.headers);

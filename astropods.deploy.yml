@@ -13,6 +13,10 @@ environments:
     models: { default: claude-sonnet-5-5 }
     variables:
       ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
+      # The survival controller's admin password, for the controller (minecraft container) and the supervisor.
+      # The Survival Factory signs in with the same secret (its TIMER_ADMIN_PASSWORD).
+      ADMIN_PASSWORD: { ref: SURVIVAL_ADMIN_PASSWORD }
+      CONTROLLER_ADMIN_PASSWORD: { ref: SURVIVAL_ADMIN_PASSWORD }
     resources:
       # The default 250m CPU starves mineflayer: the bot misses keepalives and the server drops it.
       agent: { sizing: fixed, cpu: "1", memory: 1Gi }

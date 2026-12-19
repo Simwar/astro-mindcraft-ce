@@ -55,6 +55,11 @@ agent:
       secret: true
       optional: true
       description: "Optional: call Anthropic directly with this key instead of the AI Gateway."
+    - name: CONTROLLER_ADMIN_PASSWORD
+      datatype: string
+      secret: true
+      optional: true
+      description: "The survival controller's admin password (the minecraft container's ADMIN_PASSWORD), so the supervisor can start a clean episode. Set both from the same secret."
 
 # The Astro AI Gateway: no provider key. Injects ASTRO_GATEWAY_URL, ASTRO_GATEWAY_API_KEY and MODEL_DEFAULT
 # (the model picked at deploy time). The bot calls the gateway's Anthropic-native endpoint (/anthropic).
@@ -84,4 +89,4 @@ knowledge:
         datatype: string
         secret: true
         optional: true
-        description: "Password for the dashboard's admin buttons (new episode, clear results). Empty: the controller's default."
+        description: "Password for the dashboard's admin buttons (new episode, clear results). Empty: the controller's default, which is public, so always set it in a deployment."
