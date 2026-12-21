@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import http from 'node:http';
 import { gameFeed } from './game-feed.js';
-import { forwardPath } from './proxy-rules.js';
+import { forwardPath, loginBody } from './proxy-rules.js';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -19,9 +19,13 @@ const bot = {
     model: process.env.BOT_MODEL || null,
 };
 const POLL_MS = 5000;
-// The controller's admin password: the deployment sets the same secret as the controller's ADMIN_PASSWORD
-// (astropods.deploy.yml). Its default is public, and the controller's sign-in is reachable on the timer port.
-const CONTROLLER_PASSWORD = process.env.CONTROLLER_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'astrorules';
+// The controller's own admin password, for calls inside the deployment. Astropods can't give the controller a
+// secret (a knowledge container gets only an input's default), so it keeps its built-in one; set
+// CONTROLLER_PASSWORD only for a controller run elsewhere with its own ADMIN_PASSWORD.
+const CONTROLLER_PASSWORD = process.env.CONTROLLER_PASSWORD || 'astrorules';
+// The password an admin signs in with from outside, through the timer port (the factory's TIMER_ADMIN_PASSWORD).
+// Without it, nobody signs in from outside.
+const ADMIN_SECRET = process.env.CONTROLLER_ADMIN_PASSWORD || '';
 // The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
 // is inside the deployment, out of reach of browsers and of the factory. GET /bot/state on the same port
 // is the bot's live state (astro/game-feed.js). The port forwards only reads and an admin's actions
@@ -145,6 +149,10 @@ function startProxy() {
             req.resume();
             return;
         }
+        if (path === '/auth/login') {
+            signIn(req, res, target);
+            return;
+        }
         const upstream = http.request({
             host: target.hostname,
             port: target.port || 80,
@@ -161,7 +169,42 @@ function startProxy() {
         });
         res.on('close', () => upstream.destroy()); // client gone: also ends a dashboard's event stream
         req.pipe(upstream);
-    }).listen(PROXY_PORT, '0.0.0.0', () => log(`serving the controller's dashboard and API on :${PROXY_PORT}`));
+    }).listen(PROXY_PORT, '0.0.0.0', () => log(`serving the controller's dashboard and API on :${PROXY_PORT}${ADMIN_SECRET ? '' : ' (admin sign-in off: no CONTROLLER_ADMIN_PASSWORD)'}`));
+}
+
+// An admin's sign-in from outside: checked against the deployment's secret, then passed to the controller
+// with the controller's own password. The controller answers with the token the admin's actions carry.
+function signIn(req, res, target) {
+    const chunks = [];
+    let size = 0;
+    req.on('data', (c) => {
+        size += c.length;
+        if (size > 4096) req.destroy();
+        else chunks.push(c);
+    });
+    req.on('end', () => {
+        const body = loginBody(Buffer.concat(chunks).toString('utf8'), ADMIN_SECRET, CONTROLLER_PASSWORD);
+        if (body === null) {
+            res.writeHead(401, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify({ error: 'Invalid password' }));
+            return;
+        }
+        const upstream = http.request({
+            host: target.hostname,
+            port: target.port || 80,
+            method: 'POST',
+            path: '/auth/login',
+            headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), host: target.host },
+        }, (up) => {
+            res.writeHead(up.statusCode || 502, up.headers);
+            up.pipe(res);
+        });
+        upstream.on('error', (e) => {
+            if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' });
+            res.end(`The survival controller is unreachable: ${e.message}`);
+        });
+        upstream.end(body);
+    });
 }
 
 if (PROXY_PORT) startProxy();

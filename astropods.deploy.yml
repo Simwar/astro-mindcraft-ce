@@ -13,9 +13,9 @@ environments:
     models: { default: claude-sonnet-5-5 }
     variables:
       ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
-      # The survival controller's admin password, for the controller (minecraft container) and the supervisor.
-      # The Survival Factory signs in with the same secret (its TIMER_ADMIN_PASSWORD).
-      ADMIN_PASSWORD: { ref: SURVIVAL_ADMIN_PASSWORD }
+      # The password an admin signs in with on the timer port; the Survival Factory uses the same secret (its
+      # TIMER_ADMIN_PASSWORD). It can't go to the controller itself: Astropods gives a knowledge container only an
+      # input's default, so the timer port checks it (astro/proxy-rules.js).
       CONTROLLER_ADMIN_PASSWORD: { ref: SURVIVAL_ADMIN_PASSWORD }
     resources:
       # The default 250m CPU starves mineflayer: the bot misses keepalives and the server drops it.
