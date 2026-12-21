@@ -15,9 +15,11 @@ fi
 
 BOT_NAME="${BOT_NAME:-survivor}"
 BOT_MODEL="${BOT_MODEL:-${MODEL_DEFAULT:-claude-sonnet-5-5}}"
-# The AI Gateway (injected by the platform) unless ANTHROPIC_API_KEY is set, which calls Anthropic directly.
+# The AI Gateway (injected by the platform) whenever the deployment has one. ANTHROPIC_API_KEY calls Anthropic
+# directly when there is no gateway, or with MODEL_VIA=anthropic: a redeploy keeps variables the deploy file
+# no longer names, so a key left over from an earlier deploy must not win over the gateway.
 MODEL_URL=""
-if [ -z "${ANTHROPIC_API_KEY:-}" ] && [ -n "${ASTRO_GATEWAY_URL:-}" ]; then
+if [ -n "${ASTRO_GATEWAY_URL:-}" ] && [ "${MODEL_VIA:-gateway}" != "anthropic" ]; then
   MODEL_URL="${ASTRO_GATEWAY_URL%/}/anthropic"
   # The gateway names Claude models "bedrock/<model>".
   case "$BOT_MODEL" in bedrock/*) ;; *) BOT_MODEL="bedrock/$BOT_MODEL" ;; esac
