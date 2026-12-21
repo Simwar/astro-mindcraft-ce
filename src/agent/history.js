@@ -38,9 +38,17 @@ export class History {
         console.log("Storing memories...");
         let memory = await this.agent.prompter.promptMemSaving(turns);
 
+        // One bounded recompress pass: re-ask once if over the limit.
         if (memory.length > 500) {
-            memory = memory.slice(0, 500);
-            memory += '...(Memory truncated to 500 chars. Compress it more next time)';
+            const note = `Your memory was ${memory.length} chars. Rewrite it under 480 chars, keeping the order.`;
+            memory = await this.agent.prompter.promptMemSaving(turns, note);
+        }
+
+        // Still too long: truncate at the last ';' before 500 so it ends cleanly.
+        if (memory.length > 500) {
+            const slice = memory.slice(0, 500);
+            const lastSemi = slice.lastIndexOf(';');
+            memory = lastSemi > 0 ? slice.slice(0, lastSemi) : slice;
         }
 
         return memory;
