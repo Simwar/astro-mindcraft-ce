@@ -9,7 +9,7 @@
 // knowledge container, never a deploy-time value or a secret, so the controller keeps its built-in password.
 // That password only works inside the deployment: from outside, POST /auth/login must carry the deployment's
 // secret (CONTROLLER_ADMIN_PASSWORD), and the port then signs in to the controller with its own password.
-import { timingSafeEqual } from 'node:crypto';
+import { createHash, timingSafeEqual } from 'node:crypto';
 
 const ADMIN_WRITES = new Set(['/auth/login', '/survival/reset', '/survival/results/clear']);
 
@@ -21,17 +21,18 @@ export function forwardPath(method, url) {
     } catch {
         return null;
     }
-    const path = parsed.pathname + parsed.search;
-    if (method === 'GET' || method === 'HEAD') return path;
-    // Exact paths only: the controller's router ignores case and a trailing slash, this doesn't.
-    if (method === 'POST' && ADMIN_WRITES.has(parsed.pathname)) return path;
+    if (method === 'GET' || method === 'HEAD') return parsed.pathname + parsed.search;
+    // Exact paths only: the controller's router ignores case and a trailing slash, this doesn't. And no
+    // query: none of these take one, and the supervisor picks out the sign-in by this path, so
+    // /auth/login?x must not slip past it to the controller unchecked.
+    if (method === 'POST' && ADMIN_WRITES.has(parsed.pathname)) return parsed.pathname;
     return null;
 }
 
+// Compares digests, which are always the same length, so the time taken says nothing about the secret's length.
 function same(a, b) {
-    const x = Buffer.from(String(a));
-    const y = Buffer.from(String(b));
-    return x.length === y.length && timingSafeEqual(x, y);
+    const digest = (s) => createHash('sha256').update(String(s)).digest();
+    return timingSafeEqual(digest(a), digest(b));
 }
 
 /**

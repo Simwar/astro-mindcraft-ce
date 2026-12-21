@@ -1,8 +1,52 @@
 diff --git a/node_modules/prismarine-viewer/lib/mineflayer.js b/node_modules/prismarine-viewer/lib/mineflayer.js
-index 06634bf..ba1f58a 100644
+index 06634bf..49f882a 100644
 --- a/node_modules/prismarine-viewer/lib/mineflayer.js
 +++ b/node_modules/prismarine-viewer/lib/mineflayer.js
-@@ -71,8 +71,27 @@ module.exports = (bot, { viewDistance = 6, firstPerson = false, port = 3000, pre
+@@ -15,6 +15,14 @@ module.exports = (bot, { viewDistance = 6, firstPerson = false, port = 3000, pre
+   const sockets = []
+   const primitives = {}
+ 
++  // Astro: the view's port is public, and every page gets its own WorldView in the bot's process. So the
++  // number of pages is capped (VIEWER_MAX_CONNECTIONS), and a page that doesn't take what it is sent, so
++  // that it piles up in the bot's memory (VIEWER_MAX_QUEUED_MB), is dropped.
++  const maxConnections = Number(process.env.VIEWER_MAX_CONNECTIONS) || 12
++  const maxQueuedBytes = (Number(process.env.VIEWER_MAX_QUEUED_MB) || 16) * 1024 * 1024
++  const queuedBytes = (socket) => (socket.conn?.writeBuffer || [])
++    .reduce((n, p) => n + (typeof p.data === 'string' ? p.data.length : (p.data?.byteLength || 0)), 0)
++
+   bot.viewer = new EventEmitter()
+ 
+   bot.viewer.erase = (id) => {
+@@ -46,12 +54,28 @@ module.exports = (bot, { viewDistance = 6, firstPerson = false, port = 3000, pre
+   }
+ 
+   io.on('connection', (socket) => {
++    if (sockets.length >= maxConnections) {
++      socket.emit('full')
++      socket.disconnect(true)
++      return
++    }
+     socket.emit('version', bot.version)
+     sockets.push(socket)
+ 
+     const worldView = new WorldView(bot.world, viewDistance, bot.entity.position, socket)
++    // Astro: WorldView listens for the page's clicks on the socket it is given and raycasts them in this
++    // process. Nothing here uses them, and a page can send anything: a click with no origin is an unhandled
++    // rejection, which ends the process, and a huge direction keeps the raycast going.
++    socket.removeAllListeners('mouseClick')
+     worldView.init(bot.entity.position)
+ 
++    const slowCheck = setInterval(() => {
++      const queued = queuedBytes(socket)
++      if (queued <= maxQueuedBytes) return
++      console.warn(`Viewer: dropping a page that is ${(queued / 1048576).toFixed(1)} MB behind`)
++      socket.disconnect(true)
++    }, 5000)
++
+     worldView.on('blockClicked', (block, face, button) => {
+       bot.viewer.emit('blockClicked', block, face, button)
+     })
+@@ -71,8 +95,28 @@ module.exports = (bot, { viewDistance = 6, firstPerson = false, port = 3000, pre
  
      bot.on('move', botPosition)
      worldView.listenToBot(bot)
@@ -24,6 +68,7 @@ index 06634bf..ba1f58a 100644
 +    bot.inventory.on('updateSlot', sendEquipment)
 +
      socket.on('disconnect', () => {
++      clearInterval(slowCheck)
        bot.removeListener('move', botPosition)
 +      bot.removeListener('heldItemChanged', sendEquipment)
 +      bot.inventory.removeListener('updateSlot', sendEquipment)

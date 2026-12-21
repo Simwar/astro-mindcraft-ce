@@ -195,6 +195,14 @@
         worn = e;
         draw();
       });
+      // The server turns pages away once too many watch (VIEWER_MAX_CONNECTIONS): say so instead of a blank view.
+      socket.on('full', () => {
+        const note = document.createElement('div');
+        note.textContent = 'Too many people are watching right now. Reload in a minute.';
+        note.style.cssText = 'position:fixed;inset:0;display:flex;align-items:center;justify-content:center;' +
+          'font:16px sans-serif;color:#fff;background:rgba(0,0,0,.7);z-index:10';
+        document.body.appendChild(note);
+      });
     },
     botMesh(mesh) {
       model = mesh;

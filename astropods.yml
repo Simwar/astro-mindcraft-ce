@@ -60,6 +60,18 @@ agent:
       secret: true
       optional: true
       description: "The password an admin signs in with on the timer port (the factory's TIMER_ADMIN_PASSWORD). Without it, nobody signs in from outside. The controller keeps its own password, which works only inside the deployment."
+    - name: BOT_USD_PER_DAY
+      datatype: string
+      optional: true
+      description: "Optional: the most the bot's model calls may cost in a day, in USD. Once reached, the bot's AI stops until the next day (UTC) and only its reflexes play. Needs BOT_MODEL_PRICING."
+    - name: BOT_MODEL_PRICING
+      datatype: string
+      optional: true
+      description: "For BOT_USD_PER_DAY: the bot's model's prices from Anthropic's price list, in USD per million tokens, as a JSON object with input_per_million and output_per_million, and optionally cached_input_per_million (cache reads) and cache_write_per_million."
+    - name: VIEWER_MAX_CONNECTIONS
+      datatype: string
+      optional: true
+      description: "Optional: how many pages may watch the view at once (12 when empty). Each one costs the bot's process memory and CPU."
 
 # The Astro AI Gateway: no provider key. Injects ASTRO_GATEWAY_URL, ASTRO_GATEWAY_API_KEY and MODEL_DEFAULT
 # (the model picked at deploy time). The bot calls the gateway's Anthropic-native endpoint (/anthropic).

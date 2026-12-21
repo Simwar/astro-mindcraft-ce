@@ -21,7 +21,17 @@ test("the bot's own calls stay inside the deployment", () => {
     assert.equal(forwardPath('POST', '/survival/ai-stopped'), null);
 });
 
+test("an admin's sign-in and actions are forwarded without a query", () => {
+    // The supervisor picks out the sign-in by this path: /auth/login?x=1 must still read as the sign-in.
+    assert.equal(forwardPath('POST', '/auth/login?x=1'), '/auth/login');
+    assert.equal(forwardPath('POST', '/survival/reset?x'), '/survival/reset');
+    assert.equal(forwardPath('POST', 'http://evil/auth/login?x=1'), '/auth/login');
+});
+
 test('look-alike paths and other methods stay out', () => {
+    assert.equal(forwardPath('POST', '/auth/login/'), null);
+    assert.equal(forwardPath('POST', '//auth/login'), null);
+    assert.equal(forwardPath('POST', '/auth/%6Cogin'), null);
     assert.equal(forwardPath('POST', '/survival/register/'), null);
     assert.equal(forwardPath('POST', '/SURVIVAL/AI-STOPPED'), null);
     assert.equal(forwardPath('POST', '/survival/reset/'), null);

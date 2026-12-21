@@ -104,3 +104,13 @@ third-person view drew a bare model. It now sends an `equipment` event,
 whenever one of them changes. `astro/viewer-equipment.cjs` draws it, and
 `astro/patch-viewer.cjs` wires that into the minified client at image build.
 The bot's own screenshots don't use this server.
+
+Keep pages of the view from crashing or swamping the bot. The view's port is
+public, and each page gets its own `WorldView` in the bot's process. That
+`WorldView` raycast every `mouseClick` a page sent: a click with no origin was
+an unhandled rejection, which ends the process, and a huge direction kept the
+raycast going. The server now drops those listeners (nothing used the clicks).
+It also turns pages away past `VIEWER_MAX_CONNECTIONS` (12 by default) with a
+`full` event, which `astro/viewer-equipment.cjs` shows, and drops a page whose
+unsent data passes `VIEWER_MAX_QUEUED_MB` (16 by default), checked every 5
+seconds.
