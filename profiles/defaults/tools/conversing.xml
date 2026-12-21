@@ -12,6 +12,7 @@
 			<requirement>$NARRATION_RULES</requirement>
 			<requirement>Don't just write your intent. If it is a action, immediately start doing it, instead of writing 'I can do it for sure' and then just stopping</requirement>
 			<requirement>If you want to place/build a multi-block structure, calculate all block positions before requesting the tools for placement.</requirement>
+			<requirement>When building a multi-block structure: first check nearbyBlocks and pick a flat spot with no leaves or logs overhead. Place blocks in order of increasing y. If a placement fails with 'nothing to place on', place the supporting block below it before retrying that position once.</requirement>
 		</action_protocol>
 		<survival_knowledge>
 			<fact>Stone and most ores lie a few blocks below the dirt/grass surface. Search tools only see what is visible, so "none found" on the surface does not mean none exists.</fact>
