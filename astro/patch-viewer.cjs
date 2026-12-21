@@ -1,20 +1,26 @@
-// Makes prismarine-viewer's third-person camera a chase camera. Run once at image build, after npm ci.
+// Changes prismarine-viewer's browser client: a chase camera, the bot's outfit, and what it holds and wears.
+// Run once at image build, after npm ci: `node astro/patch-viewer.cjs [public dir]` (the dir is for tests).
 //
-// In third person (firstPerson: false) the viewer draws the bot as a player and gives the browser an orbit
+// Camera. In third person (firstPerson: false) the viewer draws the bot as a player and gives the browser an orbit
 // camera, but it places that camera once, on the first position, and never moves it: the bot walks out of
 // the picture. After this patch the camera stays behind the bot, 7 blocks back and 8 up, looking down on
 // it (steep enough to see it under most tree canopies). It follows the bot and swings round behind it as it
 // turns, easing a sixth of the way each update so a quick glance does not whip the view. Scroll zoom and
 // the viewer's dragged height are kept; a sideways drag eases back behind the bot.
 //
-// The client ships minified (public/index.js), so this replaces one exact statement of prismarine-viewer
-// 1.33.0's lib/index.js and fails the build if it is not there. patch-package would have to carry the whole
-// 1.2 MB line twice. In that statement t is the bot's position, r its yaw, h the OrbitControls and u the
-// viewer. Mineflayer's yaw faces (-sin r, -cos r) on x and z, so behind the bot is (sin r, cos r).
+// Equipment. The viewer never draws what a player holds or wears. astro/viewer-equipment.cjs does, for the bot:
+// it is served as astro-equipment.js before the client, and two calls in the client hand it the socket (our
+// patch to the viewer's server sends 'equipment' on it) and the bot's model.
+//
+// The client ships minified (public/index.js), so this replaces exact statements of prismarine-viewer
+// 1.33.0's lib/index.js and fails the build if one is not there. patch-package would have to carry the whole
+// 1.2 MB line twice. In those statements o is the socket, t the bot's position, r its yaw, h the
+// OrbitControls, u the viewer, a the Entity class and e the bot's model. Mineflayer's yaw faces
+// (-sin r, -cos r) on x and z, so behind the bot is (sin r, cos r).
 const fs = require('fs');
 const path = require('path');
 
-const file = path.join(__dirname, '..', 'node_modules', 'prismarine-viewer', 'public', 'index.js');
+const PUBLIC = path.join(__dirname, '..', 'node_modules', 'prismarine-viewer', 'public');
 
 // lib/index.js: if (pos.y > 0 && firstPositionUpdate) { controls.target.set(...); camera.position.set(x, y + 20, z + 20); ... }
 const original = 'if(t.y>0&&s&&(h.target.set(t.x,t.y,t.z),u.camera.position.set(t.x,t.y+20,t.z+20),h.update(),s=!1),i){';
@@ -34,29 +40,62 @@ const patched =
   'u.camera.position.set(t.x+Math.sin(r||0)*7,t.y+9,t.z+Math.cos(r||0)*7),h.update(),s=!1)' +
   `:${chase},i){`;
 
-// The bot's outfit in the viewer: astro/skins/ACTIVE names a 64x64 skin in astro/skins (santa for Christmas).
-// Only the 3D view changes; the game itself sees an offline player.
-const skins = path.join(__dirname, 'skins');
-const active = fs.existsSync(path.join(skins, 'ACTIVE')) ? fs.readFileSync(path.join(skins, 'ACTIVE'), 'utf8').trim() : '';
-if (active && active !== 'default') {
-  const skin = path.join(skins, `${active}.png`);
-  if (!fs.existsSync(skin)) {
-    console.error(`patch-viewer: astro/skins/ACTIVE names ${active}, but astro/skins/${active}.png is missing`);
-    process.exit(1);
-  }
-  fs.copyFileSync(skin, path.join(__dirname, '..', 'node_modules', 'prismarine-viewer', 'public', 'textures', '1.16.4', 'entity', 'steve.png'));
-  console.log(`patch-viewer: the bot wears the ${active} skin`);
-}
+const edits = [
+  { what: 'the third-person camera chases the bot', original, patched },
+  {
+    // const socket = io({ path: ... }); let firstPositionUpdate = true
+    what: 'the equipment script gets the socket',
+    original: 'o=i(8007)({path:window.location.pathname+"socket.io"});let s=!0;',
+    patched: 'o=i(8007)({path:window.location.pathname+"socket.io"});let s=!0;window.astroView&&window.astroView.socket(o);',
+  },
+  {
+    // if (!botMesh) { botMesh = new Entity('1.16.4', 'player', viewer.scene).mesh; viewer.scene.add(botMesh) }
+    what: "the equipment script gets the bot's model",
+    original: 'e||(e=new a("1.16.4","player",u.scene).mesh,u.scene.add(e))',
+    patched: 'e||(e=new a("1.16.4","player",u.scene).mesh,u.scene.add(e),window.astroView&&window.astroView.botMesh(e))',
+  },
+  {
+    // public/index.html: the equipment script loads first, so window.astroView is there when the client starts.
+    file: 'index.html',
+    what: 'the page loads the equipment script',
+    original: '<script type="text/javascript" src="index.js"></script>',
+    patched: '<script type="text/javascript" src="astro-equipment.js"></script>\n    <script type="text/javascript" src="index.js"></script>',
+  },
+];
 
-const src = fs.readFileSync(file, 'utf8');
-if (src.includes(patched)) {
-  console.log('patch-viewer: already patched');
-} else if (src.split(original).length === 2) {
-  fs.writeFileSync(file, src.replace(original, patched));
-  console.log('patch-viewer: the third-person camera chases the bot');
-} else {
-  console.error('patch-viewer: the camera code is not where prismarine-viewer 1.33.0 has it. Was the package upgraded?');
+function fail(message) {
+  console.error(`patch-viewer: ${message}`);
   process.exit(1);
 }
 
-module.exports = { original, patched };
+function patchViewer(publicDir = PUBLIC) {
+  // The bot's outfit in the viewer: astro/skins/ACTIVE names a 64x64 skin in astro/skins (santa for Christmas).
+  // Only the 3D view changes; the game itself sees an offline player.
+  const skins = path.join(__dirname, 'skins');
+  const active = fs.existsSync(path.join(skins, 'ACTIVE')) ? fs.readFileSync(path.join(skins, 'ACTIVE'), 'utf8').trim() : '';
+  if (active && active !== 'default') {
+    const skin = path.join(skins, `${active}.png`);
+    if (!fs.existsSync(skin)) fail(`astro/skins/ACTIVE names ${active}, but astro/skins/${active}.png is missing`);
+    fs.copyFileSync(skin, path.join(publicDir, 'textures', '1.16.4', 'entity', 'steve.png'));
+    console.log(`patch-viewer: the bot wears the ${active} skin`);
+  }
+
+  fs.copyFileSync(path.join(__dirname, 'viewer-equipment.cjs'), path.join(publicDir, 'astro-equipment.js'));
+
+  for (const edit of edits) {
+    const file = path.join(publicDir, edit.file || 'index.js');
+    const src = fs.readFileSync(file, 'utf8');
+    if (src.includes(edit.patched)) {
+      console.log(`patch-viewer: already patched: ${edit.what}`);
+    } else if (src.split(edit.original).length === 2) {
+      fs.writeFileSync(file, src.replace(edit.original, edit.patched));
+      console.log(`patch-viewer: ${edit.what}`);
+    } else {
+      fail(`can't find where prismarine-viewer 1.33.0 has this (${edit.what}) in ${edit.file || 'index.js'}. Was the package upgraded?`);
+    }
+  }
+}
+
+if (require.main === module) patchViewer(process.argv[2]);
+
+module.exports = { original, patched, edits, patchViewer };

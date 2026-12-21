@@ -96,3 +96,11 @@ allows callers to distinguish Silk Touch from Fortune.
 
 Treat only actual air block names as invisible. A substring check for `air`
 also matched every `*_stairs` block, leaving staircases out of screenshots.
+
+Send what the bot holds and wears to the browser view. The viewer's server
+(`lib/mineflayer.js`) only sent the bot's position and facing, so the
+third-person view drew a bare model. It now sends an `equipment` event,
+`{ hand, head, chest, legs, feet }` item names, when a page connects and
+whenever one of them changes. `astro/viewer-equipment.cjs` draws it, and
+`astro/patch-viewer.cjs` wires that into the minified client at image build.
+The bot's own screenshots don't use this server.

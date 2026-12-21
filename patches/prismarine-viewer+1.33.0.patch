@@ -1,3 +1,35 @@
+diff --git a/node_modules/prismarine-viewer/lib/mineflayer.js b/node_modules/prismarine-viewer/lib/mineflayer.js
+index 06634bf..ba1f58a 100644
+--- a/node_modules/prismarine-viewer/lib/mineflayer.js
++++ b/node_modules/prismarine-viewer/lib/mineflayer.js
+@@ -71,8 +71,27 @@ module.exports = (bot, { viewDistance = 6, firstPerson = false, port = 3000, pre
+ 
+     bot.on('move', botPosition)
+     worldView.listenToBot(bot)
++
++    // What the bot holds and wears, for the third-person view (Astro's astro/viewer-equipment.js draws it).
++    // Sent when a page connects and again whenever it changes: armor sits in inventory slots 5 to 8.
++    let lastEquipment = ''
++    function sendEquipment () {
++      const name = (item) => item?.name ?? null
++      const slots = bot.inventory.slots
++      const equipment = { hand: name(bot.heldItem), head: name(slots[5]), chest: name(slots[6]), legs: name(slots[7]), feet: name(slots[8]) }
++      const key = JSON.stringify(equipment)
++      if (key === lastEquipment) return
++      lastEquipment = key
++      socket.emit('equipment', equipment)
++    }
++    sendEquipment()
++    bot.on('heldItemChanged', sendEquipment)
++    bot.inventory.on('updateSlot', sendEquipment)
++
+     socket.on('disconnect', () => {
+       bot.removeListener('move', botPosition)
++      bot.removeListener('heldItemChanged', sendEquipment)
++      bot.inventory.removeListener('updateSlot', sendEquipment)
+       worldView.removeListenersFromBot(bot)
+       sockets.splice(sockets.indexOf(socket), 1)
+     })
 diff --git a/node_modules/prismarine-viewer/viewer/lib/entity/Entity.js b/node_modules/prismarine-viewer/viewer/lib/entity/Entity.js
 index 8945452..dab25be 100644
 --- a/node_modules/prismarine-viewer/viewer/lib/entity/Entity.js
@@ -12,9 +44,11 @@ index 8945452..dab25be 100644
      this.mesh = new THREE.Object3D()
      for (const [name, jsonModel] of Object.entries(e.geometry)) {
 diff --git a/node_modules/prismarine-viewer/viewer/lib/models.js b/node_modules/prismarine-viewer/viewer/lib/models.js
+index 9f8938e..434899b 100644
 --- a/node_modules/prismarine-viewer/viewer/lib/models.js
 +++ b/node_modules/prismarine-viewer/viewer/lib/models.js
-@@ -480,6 +480,6 @@ function matchProperties (block, properties) {
+@@ -479,7 +479,7 @@ function matchProperties (block, properties) {
+ 
  function getModelVariants (block, blockStates) {
    // air, cave_air, void_air and so on...
 -  if (block.name.includes('air')) return []
