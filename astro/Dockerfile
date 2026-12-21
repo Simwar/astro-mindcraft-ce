@@ -29,7 +29,7 @@ WORKDIR /app
 
 COPY package*.json .
 COPY patches ./patches
-COPY astro/patch-viewer.cjs ./astro/
+COPY astro/patch-viewer.cjs astro/viewer-equipment.cjs ./astro/
 COPY astro/skins ./astro/skins
 RUN npm ci && node astro/patch-viewer.cjs
 
