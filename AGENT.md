@@ -40,6 +40,9 @@ and is told only to survive for as long as it can. Everything else is stock Mind
 | `BOT_VIEW_CAMERA` | `third` | The browser view: `third` follows the bot from behind, `first` is through its eyes |
 | `BOT_GOAL` | survive as long as you can | The only instruction the bot gets |
 | `ANTHROPIC_API_KEY` | | Required |
+| `BOT_USD_PER_DAY` | | Optional daily cap on model spend, in USD. Once reached, the bot's AI stops until the next day and only its reflexes play. Needs `BOT_MODEL_PRICING` |
+| `BOT_MODEL_PRICING` | | The model's prices from Anthropic's price list, in USD per million tokens, as JSON: `{"input_per_million":…,"output_per_million":…}`, optionally with `cached_input_per_million` (cache reads) and `cache_write_per_million` |
+| `VIEWER_MAX_CONNECTIONS` | `12` | How many pages may watch the browser view at once |
 
 ## Traces
 

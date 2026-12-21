@@ -8,9 +8,8 @@
 // Used by astro/start.sh when ARENA_CONTROLLER_URL is set; otherwise Mindcraft runs on its own.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
-import http from 'node:http';
 import { gameFeed } from './game-feed.js';
-import { forwardPath, loginBody } from './proxy-rules.js';
+import { timerProxy } from './timer-proxy.js';
 
 const controller = (process.env.ARENA_CONTROLLER_URL || '').replace(/\/+$/, '');
 const bot = {
@@ -28,8 +27,8 @@ const CONTROLLER_PASSWORD = process.env.CONTROLLER_PASSWORD || 'astrorules';
 const ADMIN_SECRET = process.env.CONTROLLER_ADMIN_PASSWORD || '';
 // The controller's dashboard and API, served on this port (an exposed agent port): the controller itself
 // is inside the deployment, out of reach of browsers and of the factory. GET /bot/state on the same port
-// is the bot's live state (astro/game-feed.js). The port forwards only reads and an admin's actions
-// (astro/proxy-rules.js).
+// is the bot's live state (astro/game-feed.js). The port forwards only reads and an admin's actions, and
+// limits sign-in attempts and event streams (astro/timer-proxy.js, astro/proxy-rules.js).
 const PROXY_PORT = Number(process.env.TIMER_PROXY_PORT || 0);
 const STOP_GRACE_MS = 15000;
 
@@ -134,77 +133,13 @@ for (const sig of ['SIGTERM', 'SIGINT']) {
 }
 
 function startProxy() {
-    const target = new URL(controller);
-    http.createServer((req, res) => {
-        // The bot's own live state, for the factory. Everything else is the controller's.
-        if (req.method === 'GET' && req.url === '/bot/state') {
-            res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
-            res.end(JSON.stringify({ bot: bot.name, build: bot.build, playing: !!child, ...game.snapshot() }));
-            return;
-        }
-        const path = forwardPath(req.method, req.url);
-        if (path === null) {
-            res.writeHead(403, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: "Only reads and an admin's actions are open from outside the deployment." }));
-            req.resume();
-            return;
-        }
-        if (path === '/auth/login') {
-            signIn(req, res, target);
-            return;
-        }
-        const upstream = http.request({
-            host: target.hostname,
-            port: target.port || 80,
-            method: req.method,
-            path,
-            headers: { ...req.headers, host: target.host },
-        }, (up) => {
-            res.writeHead(up.statusCode || 502, up.headers);
-            up.pipe(res);
-        });
-        upstream.on('error', (e) => {
-            if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' });
-            res.end(`The survival controller is unreachable: ${e.message}`);
-        });
-        res.on('close', () => upstream.destroy()); // client gone: also ends a dashboard's event stream
-        req.pipe(upstream);
+    timerProxy({
+        controller,
+        adminSecret: ADMIN_SECRET,
+        controllerPassword: CONTROLLER_PASSWORD,
+        botState: () => ({ bot: bot.name, build: bot.build, playing: !!child, ...game.snapshot() }),
+        log,
     }).listen(PROXY_PORT, '0.0.0.0', () => log(`serving the controller's dashboard and API on :${PROXY_PORT}${ADMIN_SECRET ? '' : ' (admin sign-in off: no CONTROLLER_ADMIN_PASSWORD)'}`));
-}
-
-// An admin's sign-in from outside: checked against the deployment's secret, then passed to the controller
-// with the controller's own password. The controller answers with the token the admin's actions carry.
-function signIn(req, res, target) {
-    const chunks = [];
-    let size = 0;
-    req.on('data', (c) => {
-        size += c.length;
-        if (size > 4096) req.destroy();
-        else chunks.push(c);
-    });
-    req.on('end', () => {
-        const body = loginBody(Buffer.concat(chunks).toString('utf8'), ADMIN_SECRET, CONTROLLER_PASSWORD);
-        if (body === null) {
-            res.writeHead(401, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({ error: 'Invalid password' }));
-            return;
-        }
-        const upstream = http.request({
-            host: target.hostname,
-            port: target.port || 80,
-            method: 'POST',
-            path: '/auth/login',
-            headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body), host: target.host },
-        }, (up) => {
-            res.writeHead(up.statusCode || 502, up.headers);
-            up.pipe(res);
-        });
-        upstream.on('error', (e) => {
-            if (!res.headersSent) res.writeHead(502, { 'Content-Type': 'text/plain' });
-            res.end(`The survival controller is unreachable: ${e.message}`);
-        });
-        upstream.end(body);
-    });
 }
 
 if (PROXY_PORT) startProxy();

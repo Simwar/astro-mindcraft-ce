@@ -36,6 +36,13 @@ const argv = yargs(args)
     })
     .argv;
 
+// A promise that fails with nobody waiting on it would end this process (Node's default), and with it the
+// bot, mid-game: a stray failure in a listener or a library is logged instead. A thrown error that nothing
+// catches still ends the process, and the MindServer starts it again (agent_process.js).
+process.on('unhandledRejection', (reason) => {
+    console.error('Unhandled promise rejection (the agent keeps running):', reason?.stack || reason);
+});
+
 await (async () => {
     try {
         console.log('Connecting to MindServer');
