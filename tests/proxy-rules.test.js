@@ -35,3 +35,13 @@ test('dot segments are resolved before the check, and the resolved path is what 
     assert.equal(forwardPath('POST', '/survival/x/../reset'), '/survival/reset');
     assert.equal(forwardPath('POST', '/survival/reset/../register'), null);
 });
+
+test('a sign-in from outside needs the deployment secret, and reaches the controller with its own password', async () => {
+    const { loginBody } = await import('../astro/proxy-rules.js');
+    assert.equal(loginBody('{"password":"s3cret"}', 's3cret', 'builtin'), '{"password":"builtin"}');
+    assert.equal(loginBody('{"password":"builtin"}', 's3cret', 'builtin'), null); // the controller's own password doesn't work from outside
+    assert.equal(loginBody('{"password":"s3cre"}', 's3cret', 'builtin'), null);
+    assert.equal(loginBody('{"password":["s3cret"]}', 's3cret', 'builtin'), null);
+    assert.equal(loginBody('not json', 's3cret', 'builtin'), null);
+    assert.equal(loginBody('{"password":""}', '', 'builtin'), null); // no secret set: nobody signs in from outside
+});
