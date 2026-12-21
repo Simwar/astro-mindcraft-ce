@@ -8,11 +8,10 @@ environments:
     # The bot has no chat interface, but a deploy from this file needs one adapter: without it the CLI sends
     # an empty list, which the server refuses.
     interfaces: [web]
-    # The bot's model. The gateway injects it, but the bot calls Anthropic directly while ANTHROPIC_API_KEY
-    # is set: the account's AI Gateway budget refuses every call (402, budget 0.01 USD).
+    # The bot's model, through the Astro AI Gateway, which injects its URL and key (astro/start.sh). Setting
+    # ANTHROPIC_API_KEY here would make the bot call Anthropic directly instead.
     models: { default: claude-sonnet-5-5 }
     variables:
-      ANTHROPIC_API_KEY: { ref: ANTHROPIC_KEY }
       # The password an admin signs in with on the timer port; the Survival Factory uses the same secret (its
       # TIMER_ADMIN_PASSWORD). It can't go to the controller itself: Astropods gives a knowledge container only an
       # input's default, so the timer port checks it (astro/proxy-rules.js).
