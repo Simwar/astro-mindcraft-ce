@@ -287,7 +287,7 @@ export const actionsList = [
     },
     {
         name: '!smeltItem',
-        description: 'Smelt the given item the given number of times.',
+        description: 'Smelt the given item the given number of times. If no furnace is nearby, smeltItem tries to place one from your inventory. If that fails, place it yourself with placeBlockAt and retry.',
         params: {
             'item_name': { type: 'ItemName', description: 'The name of the input item to smelt.' },
             'num': { type: 'int', description: 'The number of times to smelt the item.', domain: [1, Number.MAX_SAFE_INTEGER] }

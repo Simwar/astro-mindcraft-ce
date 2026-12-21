@@ -208,8 +208,20 @@ export async function smeltItem(bot, itemName, num=1) {
                 log(bot, `Could not find a free space to place a furnace for ${itemName}.`);
                 return false;
             }
-            if (!await placeBlock(bot, 'furnace', pos.x, pos.y, pos.z)) {
-                log(bot, `Could not place a furnace for ${itemName}.`);
+            // Hold the furnace before placing it: the game refuses a placement unless the item is in
+            // hand, and the bot may be holding a tool. Remember the held item to restore afterwards.
+            const heldBefore = bot.heldItem;
+            const furnaceItem = bot.inventory.slots.find(slot => slot && slot.name === 'furnace');
+            if (bot.equip && furnaceItem && bot.heldItem?.name !== 'furnace')
+                await bot.equip(furnaceItem, 'hand');
+            const placed = await placeBlock(bot, 'furnace', pos.x, pos.y, pos.z);
+            // Re-equip whatever tool was in hand before, since the placement swapped it out.
+            if (bot.equip && heldBefore && bot.heldItem?.name !== heldBefore.name) {
+                const restore = bot.inventory.slots.find(slot => slot && slot.name === heldBefore.name);
+                if (restore) await bot.equip(restore, 'hand');
+            }
+            if (!placed) {
+                log(bot, `[failed] Could not auto-place a furnace. Do not retry smeltItem unchanged. Place a furnace with placeBlockAt at a nearby free spot, then call smeltItem again.`);
                 return false;
             }
             furnaceBlock = world.getNearestBlock(bot, 'furnace', furnaceRange);
