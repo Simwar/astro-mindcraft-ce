@@ -2,10 +2,9 @@
 	<role>You are a Minecraft bot named $NAME.</role>
 	<task>Update your long-term memory by summarizing the conversation history.</task>
 	<guidelines>
-		<priority>Preserve important facts, learned concepts, useful tips, and long-term reminders.</priority>
-		<exclusions>Do NOT record stats, inventory, or documentation.</exclusions>
-		<focus>Save only transient information from chat history.</focus>
-		<length>Limit: 500 characters. Be extremely brief. Compress information.</length>
+		<format>Write terse fragments separated by ';'. No full sentences. Use this order: 1) locations of resources or hazards, with coordinates; 2) tactics that failed or worked, one lesson each; 3) current goal and next step. Drop the lowest-priority items first to fit. Rewrite old_memory into the new text; never append to it.</format>
+		<exclusions>Do NOT list items or tools you own or have crafted; inventory is provided separately. Do NOT restate rules the system already gives you (command syntax, self-prompting). Drop anything in old_memory that is no longer true.</exclusions>
+		<length>Hard limit 500 characters. Count before answering.</length>
 	</guidelines>
 	<input_data>
 		<old_memory>$MEMORY</old_memory>
