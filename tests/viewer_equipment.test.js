@@ -8,11 +8,12 @@ import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import vm from 'node:vm';
 import { Vec3 } from 'vec3';
 
 const require = createRequire(import.meta.url);
 const { armorTexture, itemTexture, cubeGeometry } = require('../astro/viewer-equipment.cjs');
-const { edits, patchViewer } = require('../astro/patch-viewer.cjs');
+const { edits, patchViewer, chase, HOLD_MS } = require('../astro/patch-viewer.cjs');
 const PUBLIC = path.dirname(require.resolve('prismarine-viewer/public/index.html'));
 
 test('armor wears its material texture, only in the slot it fits', () => {
@@ -83,6 +84,7 @@ test('the image build wires the add-on into the minified client, once', () => {
             assert.equal(src.split(edit.patched).length, 2, edit.what);
         }
         assert.ok(html.indexOf('astro-equipment.js') < html.indexOf('src="index.js"'), 'the add-on loads before the client');
+        assert.doesNotThrow(() => new vm.Script(js), 'the patched client still parses');
         assert.equal(fs.readFileSync(path.join(dir, 'astro-equipment.js'), 'utf8'), fs.readFileSync(new URL('../astro/viewer-equipment.cjs', import.meta.url), 'utf8'));
     } finally {
         fs.rmSync(dir, { recursive: true, force: true });
@@ -130,4 +132,41 @@ test('the viewer server sends what the bot holds and wears, and again only when 
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.equal(bot.inventory.listenerCount('updateSlot'), 0, 'a closed page stops listening');
     assert.equal(bot.listenerCount('heldItemChanged'), 0);
+});
+
+test('a drag holds the chase camera at the viewer\'s angle, then it eases back behind the bot', () => {
+    // The chase statement runs on each position update, with u the viewer, h the OrbitControls, t the bot's
+    // position and r its yaw (astro/patch-viewer.cjs). These fakes keep only what it touches.
+    const vec = (x, y, z) => ({ x, y, z, set(a, b, c) { this.x = a; this.y = b; this.z = c; } });
+    const listeners = {};
+    const h = { target: vec(0, 65, 0), update() {}, addEventListener: (type, fn) => { listeners[type] = fn; } };
+    const u = { camera: { position: vec(7, 73, 0) } }; // beside the bot, which faces north: behind it is +z
+    const update = new Function('u', 'h', 't', 'r', chase);
+    const angle = () => Math.atan2(u.camera.position.x - h.target.x, u.camera.position.z - h.target.z);
+    const realNow = Date.now;
+    let now = 1_000_000;
+    Date.now = () => now;
+    try {
+        update(u, h, { x: 0, y: 64, z: 0 }, 0);
+        assert.ok(Math.abs(angle() - (Math.PI / 2 - Math.PI / 12)) < 1e-9, 'no drag: a sixth of the way behind the bot');
+
+        listeners.start();
+        const held = angle();
+        for (let i = 1; i <= 5; i++) update(u, h, { x: i, y: 64, z: 0 }, 0);
+        assert.ok(Math.abs(angle() - held) < 1e-9, 'while dragging, the angle stays where the viewer put it');
+        assert.deepEqual([h.target.x, h.target.y, h.target.z], [5, 65, 0], 'and the camera still follows the bot');
+        assert.ok(Math.abs(Math.hypot(u.camera.position.x - 5, u.camera.position.z) - 7) < 1e-9, 'at the same distance');
+        assert.equal(u.camera.position.y, 73, 'and the same height above it');
+
+        listeners.end();
+        now += HOLD_MS - 1;
+        update(u, h, { x: 5, y: 64, z: 0 }, 0);
+        assert.ok(Math.abs(angle() - held) < 1e-9, `still held until ${HOLD_MS} ms after the drag`);
+
+        now += 2;
+        update(u, h, { x: 5, y: 64, z: 0 }, 0);
+        assert.ok(Math.abs(angle() - held * 5 / 6) < 1e-9, 'then it eases back behind the bot');
+    } finally {
+        Date.now = realNow;
+    }
 });
