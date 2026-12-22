@@ -6,7 +6,10 @@
 // the picture. After this patch the camera stays behind the bot, 7 blocks back and 8 up, looking down on
 // it (steep enough to see it under most tree canopies). It follows the bot and swings round behind it as it
 // turns, easing a sixth of the way each update so a quick glance does not whip the view. Scroll zoom and
-// the viewer's dragged height are kept; a sideways drag eases back behind the bot.
+// the viewer's dragged height are kept. A drag pauses the swing: while someone drags the view, and for
+// HOLD_MS after they let go, the camera keeps their angle and only moves with the bot. Then it eases back
+// behind the bot. The OrbitControls fire 'start' on pointer or touch down and 'end' on release (and around
+// a scroll zoom, which pauses the swing too).
 //
 // Equipment. The viewer never draws what a player holds or wears. astro/viewer-equipment.cjs does, for the bot:
 // it is served as astro-equipment.js before the client, and two calls in the client hand it the socket (our
@@ -24,12 +27,17 @@ const PUBLIC = path.join(__dirname, '..', 'node_modules', 'prismarine-viewer', '
 
 // lib/index.js: if (pos.y > 0 && firstPositionUpdate) { controls.target.set(...); camera.position.set(x, y + 20, z + 20); ... }
 const original = 'if(t.y>0&&s&&(h.target.set(t.x,t.y,t.z),u.camera.position.set(t.x,t.y+20,t.z+20),h.update(),s=!1),i){';
+const HOLD_MS = 5000;
 const chase = [
   '(function(){',
   'var c=u.camera.position,g=h.target,dy=c.y-g.y,d=Math.hypot(c.x-g.x,c.z-g.z)||7,',
   'a=Math.atan2(c.x-g.x,c.z-g.z),b=typeof r=="number"?r:a,',
   'e=((b-a)%(2*Math.PI)+3*Math.PI)%(2*Math.PI)-Math.PI;',
-  'a+=e/6;',
+  // Once: a drag holds the swing until HOLD_MS after it ends.
+  'h.astroHold===void 0&&(h.astroHold=0,',
+  'h.addEventListener("start",function(){h.astroHold=1/0}),',
+  `h.addEventListener("end",function(){h.astroHold=Date.now()+${HOLD_MS}}));`,
+  'Date.now()<h.astroHold||(a+=e/6);',
   'g.set(t.x,t.y+1,t.z);',
   'c.set(t.x+Math.sin(a)*d,t.y+1+dy,t.z+Math.cos(a)*d);',
   'h.update()',
@@ -98,4 +106,4 @@ function patchViewer(publicDir = PUBLIC) {
 
 if (require.main === module) patchViewer(process.argv[2]);
 
-module.exports = { original, patched, edits, patchViewer };
+module.exports = { original, patched, chase, HOLD_MS, edits, patchViewer };
