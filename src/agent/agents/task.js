@@ -17,6 +17,24 @@ const controls = [
     functionTool('requestTools','Request additional available tools for this directive.',{names:{type:'array',items:{type:'string'}},reason:{type:'string'}},['names']),
 ];
 
+// How many failed/blocked tool results in a row, with no success between, end the turn.
+const STALL_LIMIT = 8;
+// The note injected when the stall limit is reached, so the next turn tries a different approach.
+const STALL_NOTE = 'SYSTEM: 8 actions in a row made no progress. Send one brief status line to the player and stop this turn; pick a different approach next turn.';
+// The Fair-play hint ('(Fair play: ... Explore to look.)') is dropped from a repeated failure's one-liner.
+const FAIR_PLAY_SUFFIX = /\s*\(Fair play:[^)]*\)\s*$/;
+// The signature that makes two failures "the same": tool, its type argument, and failure class.
+function failureKey(call, result) {
+    const type = call.arguments && typeof call.arguments === 'object' ? call.arguments.type : undefined;
+    return `${call.name}|${type ?? ''}|${result.code || result.status}`;
+}
+// One short line of why a repeated failure failed, with the Fair-play suffix removed.
+function failureOneLine(result) {
+    const text = String(result?.text ?? '').replace(FAIR_PLAY_SUFFIX, '');
+    const line = text.split('\n').map(s => s.trim()).filter(Boolean)[0];
+    return line || result?.code || result?.status || 'failed';
+}
+
 export class TaskAgent {
     constructor(agent, messageQueue) {
         this.agent=agent;this.messageQueue=messageQueue;this.is_running=false;this.cancelJob=false;
@@ -44,6 +62,10 @@ export class TaskAgent {
         if(!Number.isSafeInteger(maxSteps)||maxSteps<1) throw new Error('agent_max_steps must be a positive integer');
         let usedTool=false,noTools=0;
         let executed=0;
+        // One turn's running tally: failures already seen (to collapse repeats) and how many
+        // failed/blocked results have come in a row with no success between them.
+        const seenFailures=new Set();
+        let consecutiveFailures=0;
         const callLimit=settings.agent_max_tool_calls??80;
         const batchLimit=settings.max_tool_calls_per_response??12;
         if(!Number.isSafeInteger(callLimit)||callLimit<1||!Number.isSafeInteger(batchLimit)||batchLimit<1) throw new Error('Tool call limits must be positive integers');
@@ -78,6 +100,7 @@ export class TaskAgent {
                 await narrator.assistant(visible,{hasCalls:calls.length>0,question:parsed?.input_from_user_needed===true});
                 let handoff=null;
                 let batchExecuted=0;
+                let stalled=false;
                 for(const call of calls) {
                     if(this.cancelJob||shouldInterrupt()) break;
                     const control=!conversation&&controls.find(t=>t.function.name===call.name);
@@ -130,18 +153,37 @@ export class TaskAgent {
                     }
                     if(this.cancelJob||shouldInterrupt()) break;
                     const content=toolResultText(result);
+                    // A failure that repeats a prior one this turn re-sends the same text (often the
+                    // same Fair-play boilerplate) on every later model call. Keep the full text once;
+                    // collapse later identical failures to a single line. Any success resets the run.
+                    const isFailure=result.status==='failed'||result.status==='blocked';
+                    let modelContent=content;
+                    if(isFailure) {
+                        const key=failureKey(call,result);
+                        if(seenFailures.has(key)) modelContent=`[failed again: ${failureOneLine(result)}]`;
+                        else seenFailures.add(key);
+                        consecutiveFailures++;
+                    } else if(result.status==='ok'||result.status==='partial') {
+                        consecutiveFailures=0;
+                    }
                     const snapshot=visionSettings(this.agent.prompter.profile, settings).buildingTools && call.name === 'inspectBuilding' && result.status === 'ok' ? parseBuildingSnapshot(content, {summaries:true}) : null;
-                    const recordedContent=snapshot ? buildingSnapshotSummary(snapshot) : content;
-                    history.push({role:'tool',name:call.name,tool_call_id:call.id,content,
+                    const recordedContent=snapshot ? buildingSnapshotSummary(snapshot) : modelContent;
+                    history.push({role:'tool',name:call.name,tool_call_id:call.id,content:modelContent,
                         ...(visionSettings(this.agent.prompter.profile, settings).nativeVision && result.attachments?.length ? {attachments:result.attachments} : {})});
                     await this.agent.history?.add('system',`${call.name}: ${recordedContent}`);
                     if(this.cancelJob||shouldInterrupt()) break;
                     this.lastResults.push({name:call.name,...result,...(snapshot ? {text:recordedContent} : {})});this.lastResults=this.lastResults.slice(-8);
                     if(!control) await narrator.afterTool(result,call);
                     if(handoff) break;
+                    if(consecutiveFailures>=STALL_LIMIT) {
+                        await this.agent.history?.add('system',STALL_NOTE);
+                        stalled=true;
+                        break;
+                    }
                 }
                 await this.agent.history?.save();
                 if(handoff) return {...handoff,steps:step,usedTool};
+                if(stalled) return {chat_response:"I'm not making progress with this approach. Could you give me a smaller next step?",steps:step,work_done:false,blocked:true,usedTool};
                 if(executed>=callLimit) return {chat_response:"I'm having trouble finishing this. Could you give me a smaller next step?",steps:step,work_done:false,usedTool};
                 if(!calls.length) {
                     if(conversation) return {chat_response:visible,steps:step,work_done:true,usedTool};
