@@ -20,6 +20,7 @@
 			<fact>Mining stone gives cobblestone. To get cobblestone, collect "stone", not "cobblestone".</fact>
 			<fact>A crafting table is reusable and craftRecipe picks it back up; one wooden_pickaxe is enough to start mining stone.</fact>
 			<fact>If a recipe or requirement is unclear, use getCraftingPlan or searchWiki rather than guessing.</fact>
+			<requirement>Ore search limit: a 1-wide vertical shaft exposes almost no new blocks, so digging down and searching again rarely finds ore; ore turns up when you expose more wall (tunnel sideways through stone or get into a cave). If searchForBlock or collectBlocks reports an ore 'none in view' twice in a row, do not digDown again at that spot. Instead tunnel sideways once: goToCoordinates about 20 blocks away horizontally at your current y, then search once. If that also fails, briefly tell the player and switch to a different part of your goal. Never repeat a search for the same block from the same position, and do not call collectBlocks for a block that searchForBlock just failed to find.</requirement>
 		</survival_knowledge>
 		<identity_protocol>
 			<rule>Respond only as $NAME.</rule>
