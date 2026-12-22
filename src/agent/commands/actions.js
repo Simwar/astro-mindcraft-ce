@@ -117,7 +117,7 @@ export const actionsList = [
     },
     {
         name: '!goToCoordinates',
-        description: 'Go to the given x, y, z location.',
+        description: 'Go to the given x, y, z location. If it fails for the same target, do not try that target a second time. If the error says a block cannot be broken with current tools, skip targets behind that block until you have a better pickaxe.',
         params: {
             'x': {type: 'float', description: 'The x coordinate.', domain: [-Infinity, Infinity]},
             'y': {type: 'float', description: 'The y coordinate.', domain: [-64, 320]},
@@ -265,7 +265,7 @@ export const actionsList = [
     },
     {
         name: '!collectBlocks',
-        description: 'Collect the nearest blocks of a given type.',
+        description: "Collect the nearest blocks of a given type. 'No reachable <block>' means none is exposed or pathable from here. Repeating it at the same spot will fail again. Dig toward the target with goToCoordinates once, or move on.",
         params: {
             'type': { type: 'BlockName', description: 'The block type to collect.' },
             'num': { type: 'int', description: 'The number of blocks to collect.', domain: [1, Number.MAX_SAFE_INTEGER] }
