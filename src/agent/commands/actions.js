@@ -276,7 +276,7 @@ export const actionsList = [
     },
     {
         name: '!craftRecipe',
-        description: 'Craft the given recipe a given number of times.',
+        description: "Craft the given recipe a given number of times. If a crafting table is needed, it is auto-placed next to you and picked back up; this needs open adjacent space. If it fails with 'Could not find a free space', do not place the table manually with placeHere/placeBlockAt (a table placed several blocks above or away from you does not count). Instead mine out one block beside you at foot level, or goToSurface / step into an open area, and call craftRecipe once more. The same applies to smeltItem and the furnace.",
         params: {
             'recipe_name': { type: 'ItemName', description: 'The name of the output item to craft.' },
             'num': { type: 'int', description: 'The number of times to craft the recipe. This is NOT the number of output items, as it may craft many more items depending on the recipe.', domain: [1, Number.MAX_SAFE_INTEGER] }
@@ -287,7 +287,7 @@ export const actionsList = [
     },
     {
         name: '!smeltItem',
-        description: 'Smelt the given item the given number of times.',
+        description: "Smelt the given item the given number of times. If no furnace is near, one is auto-placed next to you and picked back up; this needs open adjacent space. If it fails with 'Could not find a free space', do not place the furnace manually (a furnace placed several blocks above or away from you does not count). Instead mine out one block beside you at foot level, or goToSurface / step into an open area, and call smeltItem once more.",
         params: {
             'item_name': { type: 'ItemName', description: 'The name of the input item to smelt.' },
             'num': { type: 'int', description: 'The number of times to smelt the item.', domain: [1, Number.MAX_SAFE_INTEGER] }
@@ -306,7 +306,7 @@ export const actionsList = [
     },
         {
         name: '!placeHere',
-        description: 'Place a given block in the current location. Do NOT use to build structures, only use for single blocks/torches.',
+        description: "Place a given block in the current location. Fails if the spot is solid (e.g. 'the block is still dirt'). Do NOT use to build structures or to work around craftRecipe space errors; only use for single blocks/torches.",
         params: {'type': { type: 'BlockOrItemName', description: 'The block type to place.' }},
         perform: runAsAction(async (agent, type) => {
             let pos = agent.bot.entity.position;
