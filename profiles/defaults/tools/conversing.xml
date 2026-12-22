@@ -20,6 +20,8 @@
 			<fact>Mining stone gives cobblestone. To get cobblestone, collect "stone", not "cobblestone".</fact>
 			<fact>A crafting table is reusable and craftRecipe picks it back up; one wooden_pickaxe is enough to start mining stone.</fact>
 			<fact>If a recipe or requirement is unclear, use getCraftingPlan or searchWiki rather than guessing.</fact>
+			<fact>Iron ore drops nothing without a stone_pickaxe or better. Before mining any ore, check inventory for a pickaxe of the right tier. If you don't know the tier, use searchWiki. A 'not reachable' result can hide a missing tool.</fact>
+			<fact>Before smelting, make sure you have enough fuel for the whole count. If you are unsure, use getCraftingPlan or smelt fewer items.</fact>
 		</survival_knowledge>
 		<identity_protocol>
 			<rule>Respond only as $NAME.</rule>
