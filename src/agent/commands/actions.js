@@ -276,7 +276,7 @@ export const actionsList = [
     },
     {
         name: '!craftRecipe',
-        description: "Craft the given recipe a given number of times. If a crafting table is needed, it is auto-placed next to you and picked back up; this needs open adjacent space. If it fails with 'Could not find a free space', do not place the table manually with placeHere/placeBlockAt (a table placed several blocks above or away from you does not count). Instead mine out one block beside you at foot level, or goToSurface / step into an open area, and call craftRecipe once more. The same applies to smeltItem and the furnace.",
+        description: "Craft the given recipe a given number of times. If a crafting table is needed, one from inventory is placed next to you and picked back up. This needs an adjacent free air cell on solid ground. If placement fails (no free space, block is still dirt), do not retry from the same spot: clear one adjacent cell (collectBlocks dirt) or move 2–3 blocks into open space, then retry once.",
         params: {
             'recipe_name': { type: 'ItemName', description: 'The name of the output item to craft.' },
             'num': { type: 'int', description: 'The number of times to craft the recipe. This is NOT the number of output items, as it may craft many more items depending on the recipe.', domain: [1, Number.MAX_SAFE_INTEGER] }
@@ -287,7 +287,7 @@ export const actionsList = [
     },
     {
         name: '!smeltItem',
-        description: "Smelt the given item the given number of times. If no furnace is near, one is auto-placed next to you and picked back up; this needs open adjacent space. If it fails with 'Could not find a free space', do not place the furnace manually (a furnace placed several blocks above or away from you does not count). Instead mine out one block beside you at foot level, or goToSurface / step into an open area, and call smeltItem once more.",
+        description: "Smelt the given item the given number of times. If no furnace is near, one from inventory is placed next to you and picked back up. This needs an adjacent free air cell on solid ground. If placement fails (no free space, block is still dirt, furnace not found), do not retry from the same spot: clear one adjacent cell (collectBlocks dirt) or move 2–3 blocks into open space, then retry once.",
         params: {
             'item_name': { type: 'ItemName', description: 'The name of the input item to smelt.' },
             'num': { type: 'int', description: 'The number of times to smelt the item.', domain: [1, Number.MAX_SAFE_INTEGER] }
