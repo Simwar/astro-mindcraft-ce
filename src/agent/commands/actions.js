@@ -265,7 +265,7 @@ export const actionsList = [
     },
     {
         name: '!collectBlocks',
-        description: "Collect the nearest blocks of a given type. 'No reachable <block>' means none is exposed or pathable from here. Repeating it at the same spot will fail again. Dig toward the target with goToCoordinates once, or move on.",
+        description: "Collect the nearest blocks of a given type. If it returns 'Broke 0/N', do not repeat the same call from the same spot. If the blocker names a coordinate you cannot reach, pick one: if the block is directly below you, digDown {distance: 1-3}; otherwise goToCoordinates within 2 blocks of it, then retry once. If no coordinate is given, the block is not in view: search elsewhere.",
         params: {
             'type': { type: 'BlockName', description: 'The block type to collect.' },
             'num': { type: 'int', description: 'The number of blocks to collect.', domain: [1, Number.MAX_SAFE_INTEGER] }
