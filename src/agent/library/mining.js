@@ -109,9 +109,16 @@ export async function collectBlocks(bot, type, requested, {find, pickup, liquid,
         const target = blocks[0];
         if (!target) {
             const young = find(block => types.has(block.name) && isUnripeCrop(block)).length > 0;
+            // Tell a block the bot can see but not path to apart from one it cannot see at all: the first
+            // gives a coordinate to dig toward, the second means search elsewhere. A null position (no scan
+            // yet) counts as not in view.
+            const seen = find(block => types.has(block.name) && !isUnripeCrop(block) && block.position &&
+                !bases.has(block.position.toString()))[0];
+            const at = seen?.position;
             blocker ||= young ? `The ${type} nearby is not fully grown yet; breaking it now would waste it.`
                 : bases.size ? `The ${type} nearby is only the bottom block of each plant; it is left to grow back.`
-                : `No reachable ${type} found nearby.`;
+                : at ? `${type} is visible but unreachable at (${at.x}, ${at.y}, ${at.z}); no path from here. Dig to it (digDown if it is directly below) or goToCoordinates within 2 blocks, then retry once.`
+                : `No reachable ${type} found nearby; it is not in view, so search elsewhere.`;
             break;
         }
         const key = target.position.toString();
